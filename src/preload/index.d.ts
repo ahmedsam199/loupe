@@ -30,7 +30,8 @@ export interface Task {
   chatId: number | null
 }
 
-export type SendResult = { ok: true; chatId: number } | { ok: false; error: string }
+export type SendResult =
+  { ok: true; chatId: number } | { ok: false; error: string; stopped: boolean }
 
 // An image on disk, or the contents of one that isn't, such as a pasted screenshot.
 export type NewImage = { path: string } | { path?: undefined; name: string; data: Uint8Array }
@@ -57,6 +58,8 @@ export interface Api {
     text: string,
     taskId: number | null
   ) => Promise<SendResult>
+  // Stops the message being sent, if there is one. Its sendMessage then resolves as stopped.
+  stopMessage: () => Promise<void>
 }
 
 declare global {

@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, Square, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@renderer/components/ui/button'
-import { useMessages, type SendMessage } from '../hooks/use-chats'
+import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
 import { joinImages, splitImages } from '../lib/image-references'
 import { ChatImage } from './ChatImage'
 import { Markdown } from './Markdown'
@@ -46,7 +46,8 @@ export function Conversation({
     send.variables?.projectId === projectId &&
     send.variables.taskId === taskId &&
     (taskId !== null || send.variables.chatId === chatId)
-  // Bring back a message that failed while another view was open.
+  const isWaiting = send.isPending && sendingHere
+  // Bring back a message that failed or was stopped while another view was open.
   const [failed] = useState(() =>
     splitImages(sendingHere && send.isError ? send.variables.text : '')
   )
@@ -79,7 +80,8 @@ export function Conversation({
       {
         onSuccess: onSaved,
         onError: () => {
-          setPrompt((current) => current || prompt)
+          // Keep anything typed while waiting.
+          setPrompt((current) => [prompt, current].filter(Boolean).join('\n\n'))
           setDraftImages((current) => [...images, ...current])
         }
       }
@@ -159,13 +161,22 @@ export function Conversation({
               <UserMessage key={message.id} projectId={projectId} message={message.text} />
             )
           )}
-          {send.isPending && sendingHere && (
+          {isWaiting && (
             <>
               <UserMessage projectId={projectId} message={send.variables.text} />
               <p className="text-sm text-muted-foreground">Waiting for Claude…</p>
             </>
           )}
-          {error && <p className="text-sm text-destructive">{error.message}</p>}
+          {error && (
+            <p
+              className={cn(
+                'text-sm',
+                error instanceof StoppedError ? 'text-muted-foreground' : 'text-destructive'
+              )}
+            >
+              {error.message}
+            </p>
+          )}
         </div>
       </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -229,9 +240,18 @@ export function Conversation({
           >
             <Plus />
           </Button>
-          <Button type="submit" disabled={!canSend}>
-            Send
-          </Button>
+          {/* Beside Send, not in its place, so a double click on Send doesn't stop it. */}
+          <div className="flex gap-2">
+            {isWaiting && (
+              <Button type="button" variant="outline" onClick={() => window.api.stopMessage()}>
+                <Square />
+                Stop
+              </Button>
+            )}
+            <Button type="submit" disabled={!canSend}>
+              Send
+            </Button>
+          </div>
         </div>
       </form>
     </main>

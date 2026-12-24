@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
 import type { NewImage } from '../preload/index.d'
@@ -9,6 +10,9 @@ import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
 import { listTasks } from './tasks'
 import { stopAllScripts } from './tools/scripts'
+
+// The message each window is waiting on, by the id of its web contents.
+const sending = new Map<number, AbortController>()
 
 function createWindow(): void {
   // Create the browser window.
@@ -84,14 +88,32 @@ app.whenReady().then(() => {
   ipcMain.handle('images:read', (_, projectId: number, path: string) => readImage(projectId, path))
   ipcMain.handle(
     'chats:send',
-    async (_, projectId: number, chatId: number | null, text: string, taskId: number | null) => {
+    async (
+      event,
+      projectId: number,
+      chatId: number | null,
+      text: string,
+      taskId: number | null
+    ) => {
+      const controller = new AbortController()
+      sending.set(event.sender.id, controller)
       try {
-        return { ok: true, chatId: await sendMessage(projectId, chatId, text, taskId) }
+        return {
+          ok: true,
+          chatId: await sendMessage(projectId, chatId, text, taskId, controller.signal)
+        }
       } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+          stopped: error instanceof StoppedError
+        }
+      } finally {
+        if (sending.get(event.sender.id) === controller) sending.delete(event.sender.id)
       }
     }
   )
+  ipcMain.handle('chats:stop', (event) => sending.get(event.sender.id)?.abort())
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))

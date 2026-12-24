@@ -18,7 +18,8 @@ const api: Api = {
   },
   readImage: (projectId, path) => ipcRenderer.invoke('images:read', projectId, path),
   sendMessage: (projectId, chatId, text, taskId) =>
-    ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId)
+    ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId),
+  stopMessage: () => ipcRenderer.invoke('chats:stop')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

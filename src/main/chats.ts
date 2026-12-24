@@ -49,13 +49,14 @@ function introduceTask(task: TaskRow, text: string): string {
 
 // Sends a message, starting a new chat when chatId is null. Returns the chat's id.
 // A taskId makes the new chat that task's chat; it is ignored for an existing chat.
-// No messages are saved if Claude fails, so the chat always matches what Claude remembers.
+// No messages are saved if Claude fails or is stopped, so the chat always matches what Claude remembers.
 // Tasks Claude had already created or resolved by then are kept.
 export async function sendMessage(
   projectId: number,
   chatId: number | null,
   text: string,
-  taskId: number | null
+  taskId: number | null,
+  signal: AbortSignal
 ): Promise<number> {
   const project = db.select().from(projects).where(eq(projects.id, projectId)).get()
   if (!project) throw new Error('This project no longer exists.')
@@ -75,6 +76,7 @@ export async function sendMessage(
     project.projectDirectory,
     images,
     projectTools,
+    signal,
     chat?.sessionId ?? undefined
   ).finally(projectTools.close)
 

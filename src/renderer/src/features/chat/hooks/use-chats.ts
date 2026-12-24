@@ -31,6 +31,9 @@ export function useMessages(chatId: number | null): UseQueryResult<ChatMessage[]
   })
 }
 
+// The user stopped Claude, so nothing went wrong.
+export class StoppedError extends Error {}
+
 export type SendMessage = UseMutationResult<number, Error, NewMessage>
 
 // Resolves to the chat's id, which is new when the message started a chat.
@@ -40,7 +43,9 @@ export function useSendMessage(): SendMessage {
   return useMutation({
     mutationFn: async ({ projectId, chatId, taskId, text }: NewMessage) => {
       const result = await window.api.sendMessage(projectId, chatId, text, taskId)
-      if (!result.ok) throw new Error(result.error)
+      if (!result.ok) {
+        throw result.stopped ? new StoppedError(result.error) : new Error(result.error)
+      }
       return result.chatId
     },
     // Awaited, so the message stays pending until the saved copy is ready to show.

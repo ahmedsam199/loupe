@@ -11,15 +11,23 @@ export interface ClaudeAnswer {
   sessionId: string
 }
 
+// Thrown when the user stops Claude.
+export class StoppedError extends Error {
+  constructor() {
+    super('You stopped Claude.')
+  }
+}
+
 // Sends one prompt through the locally installed Claude Code CLI, using its own login.
 // Pass the sessionId from the previous answer to continue that conversation. Sessions are
 // stored per folder, so it must be used with the same directory. Claude can also read files in
-// imagesDirectory.
+// imagesDirectory. Aborting the signal stops Claude.
 export async function askClaude(
   prompt: string,
   directory: string,
   imagesDirectory: string,
   projectTools: ProjectTools,
+  signal: AbortSignal,
   sessionId?: string
 ): Promise<ClaudeAnswer> {
   if (sessionId !== undefined && !SESSION_ID.test(sessionId)) {
@@ -80,9 +88,10 @@ Images:
         '--mcp-config',
         projectTools.mcpConfig,
         '--strict-mcp-config', // no MCP servers besides ours; --safe-mode would block ours too
-        ...(sessionId ? ['--resume', sessionId] : [])
+        // Continue in a copy, so Claude forgets a message that was stopped or failed.
+        ...(sessionId ? ['--resume', sessionId, '--fork-session'] : [])
       ],
-      { cwd: directory, env, windowsHide: true, timeout: TIMEOUT_MS }
+      { cwd: directory, env, windowsHide: true, timeout: TIMEOUT_MS, signal }
     )
 
     let stdout = ''
@@ -91,11 +100,12 @@ Images:
     child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
     child.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.name === 'AbortError') return reject(new StoppedError())
       reject(error.code === 'ENOENT' ? new Error('Claude Code was not found on your PATH.') : error)
     })
 
-    child.on('close', (code, signal) => {
-      if (signal) return reject(new Error('Claude took too long to reply.'))
+    child.on('close', (code, killedBy) => {
+      if (killedBy) return reject(new Error('Claude took too long to reply.'))
       try {
         const reply = JSON.parse(stdout) as {
           is_error: boolean

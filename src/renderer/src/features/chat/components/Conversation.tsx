@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Plus, Square, X } from 'lucide-react'
+import { Plus, Send, Square, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@renderer/components/ui/button'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
@@ -207,49 +207,58 @@ export function Conversation({
             {imageError}
           </p>
         )}
-        <textarea
-          ref={input}
-          aria-label="Message to Claude"
-          placeholder="Message Claude, or paste or drop images"
-          value={prompt}
-          onChange={(event) => setPrompt(event.target.value)}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          rows={3}
+        <div
           className={cn(
-            'rounded-lg border bg-transparent p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+            'flex flex-col rounded-lg border has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50',
             isDragging && 'border-dashed border-ring bg-muted'
           )}
-        />
-        <div className="flex items-center justify-between">
-          <input
-            ref={filePicker}
-            type="file"
-            accept=".png,.jpg,.jpeg,.gif,.webp"
-            multiple
-            hidden
-            onChange={handlePick}
+        >
+          {/* Grows with the message, then scrolls. */}
+          <textarea
+            ref={input}
+            aria-label="Message to Claude"
+            placeholder="Message Claude, or paste or drop images"
+            value={prompt}
+            onChange={(event) => setPrompt(event.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            className="field-sizing-content max-h-60 min-h-16 resize-none bg-transparent p-3 text-sm outline-none"
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            title="Add images"
-            aria-label="Add images"
-            onClick={() => filePicker.current?.click()}
-          >
-            <Plus />
-          </Button>
-          {/* Beside Send, not in its place, so a double click on Send doesn't stop it. */}
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 p-2 pt-0">
+            <input
+              ref={filePicker}
+              type="file"
+              accept=".png,.jpg,.jpeg,.gif,.webp"
+              multiple
+              hidden
+              onChange={handlePick}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              title="Add images"
+              aria-label="Add images"
+              onClick={() => filePicker.current?.click()}
+              className="mr-auto"
+            >
+              <Plus />
+            </Button>
+            {/* Beside Send, not in its place, so a double click on Send doesn't stop it. */}
             {isWaiting && (
-              <Button type="button" variant="outline" onClick={() => window.api.stopMessage()}>
-                <Square />
-                Stop
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                title="Stop"
+                aria-label="Stop"
+                onClick={() => window.api.stopMessage()}
+              >
+                <Square className="fill-current" />
               </Button>
             )}
-            <Button type="submit" disabled={!canSend}>
-              Send
+            <Button type="submit" size="icon" title="Send" aria-label="Send" disabled={!canSend}>
+              <Send />
             </Button>
           </div>
         </div>

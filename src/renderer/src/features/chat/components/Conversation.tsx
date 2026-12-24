@@ -244,22 +244,24 @@ export function Conversation({
             >
               <Plus />
             </Button>
-            {/* Beside Send, not in its place, so a double click on Send doesn't stop it. */}
-            {isWaiting && (
+            {isWaiting ? (
               <Button
                 type="button"
-                variant="outline"
                 size="icon"
                 title="Stop"
                 aria-label="Stop"
-                onClick={() => window.api.stopMessage()}
+                // The second click of a double click on Send lands here, and must not stop it.
+                onClick={(event) => {
+                  if (event.detail < 2) void window.api.stopMessage()
+                }}
               >
                 <Square className="fill-current" />
               </Button>
+            ) : (
+              <Button type="submit" size="icon" title="Send" aria-label="Send" disabled={!canSend}>
+                <Send />
+              </Button>
             )}
-            <Button type="submit" size="icon" title="Send" aria-label="Send" disabled={!canSend}>
-              <Send />
-            </Button>
           </div>
         </div>
       </form>

@@ -1,0 +1,239 @@
+import { useRef, useState } from 'react'
+import { Plus, X } from 'lucide-react'
+import { cn } from 'cn'
+import { Button } from '@renderer/components/ui/button'
+import { useMessages, type SendMessage } from '../hooks/use-chats'
+import { joinImages, splitImages } from '../lib/image-references'
+import { ChatImage } from './ChatImage'
+import { Markdown } from './Markdown'
+import { UserMessage } from './UserMessage'
+
+// An image added to the message being written. Its path only works in its own project.
+interface DraftImage {
+  projectId: number
+  path: string
+}
+
+// False when dragging something else, such as selected text.
+function hasFiles(event: React.DragEvent): boolean {
+  return event.dataTransfer.types.includes('Files')
+}
+
+interface ConversationProps {
+  projectId: number
+  chatId: number | null
+  // The task this chat is about, or null for an ordinary chat.
+  taskId: number | null
+  // Owned by the parent, so a message in progress survives leaving this view.
+  send: SendMessage
+  onSaved?: (chatId: number) => void
+  header?: React.ReactNode
+}
+
+export function Conversation({
+  projectId,
+  chatId,
+  taskId,
+  send,
+  onSaved,
+  header
+}: ConversationProps): React.JSX.Element {
+  const messages = useMessages(chatId)
+
+  // The message being sent may belong to a chat the user has since left. A task has only one
+  // chat, whose id appears while its first message is being sent, so compare tasks instead.
+  const sendingHere =
+    send.variables?.projectId === projectId &&
+    send.variables.taskId === taskId &&
+    (taskId !== null || send.variables.chatId === chatId)
+  // Bring back a message that failed while another view was open.
+  const [failed] = useState(() =>
+    splitImages(sendingHere && send.isError ? send.variables.text : '')
+  )
+  const [prompt, setPrompt] = useState(failed.text)
+  const [draftImages, setDraftImages] = useState<DraftImage[]>(() =>
+    failed.images.map((path) => ({ projectId, path }))
+  )
+  const images = draftImages.filter((image) => image.projectId === projectId)
+  const error = messages.error ?? (sendingHere ? send.error : null)
+
+  const input = useRef<HTMLTextAreaElement>(null)
+  const filePicker = useRef<HTMLInputElement>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [imageError, setImageError] = useState<string | null>(null)
+
+  const canSend = !send.isPending && (prompt.trim() !== '' || images.length > 0)
+
+  function handleSubmit(event: React.FormEvent): void {
+    event.preventDefault()
+    if (!canSend) return
+    const text = joinImages(
+      prompt,
+      images.map(({ path }) => path)
+    )
+    setPrompt('')
+    setDraftImages((current) => current.filter((image) => !images.includes(image)))
+    setImageError(null)
+    send.mutate(
+      { projectId, chatId, taskId, text },
+      {
+        onSuccess: onSaved,
+        onError: () => {
+          setPrompt((current) => current || prompt)
+          setDraftImages((current) => [...images, ...current])
+        }
+      }
+    )
+  }
+
+  async function addImages(files: File[]): Promise<void> {
+    setImageError(null)
+    input.current?.focus()
+    const results = await Promise.all(files.map((file) => window.api.addImage(projectId, file)))
+    const added = results.flatMap((result) => (result.ok ? [{ projectId, path: result.path }] : []))
+    const errors = results.flatMap((result) => (result.ok ? [] : [result.error]))
+    setDraftImages((current) => [...current, ...added])
+    if (errors.length > 0) setImageError(errors.join('\n'))
+  }
+
+  function handlePick(event: React.ChangeEvent<HTMLInputElement>): void {
+    void addImages(Array.from(event.target.files ?? []))
+    event.target.value = '' // so the same file can be picked again
+  }
+
+  // Office apps add a picture of copied text, where the text is what the user wants.
+  function handlePaste(event: React.ClipboardEvent): void {
+    const files = Array.from(event.clipboardData.files)
+    if (files.length === 0 || event.clipboardData.types.includes('text/plain')) return
+    event.preventDefault()
+    void addImages(files)
+  }
+
+  function handleDragOver(event: React.DragEvent): void {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+    setIsDragging(true)
+  }
+
+  // Also fires when moving onto a child, which is still inside.
+  function handleDragLeave(event: React.DragEvent): void {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false)
+  }
+
+  function handleDrop(event: React.DragEvent): void {
+    if (!hasFiles(event)) return
+    event.preventDefault()
+    setIsDragging(false)
+    void addImages(Array.from(event.dataTransfer.files))
+  }
+
+  // Enter sends and Shift+Enter adds a line. While an input method is composing, Enter
+  // only confirms the typed characters.
+  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.currentTarget.form?.requestSubmit()
+  }
+
+  return (
+    <main
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className="flex min-w-0 flex-1 flex-col gap-4 p-6"
+    >
+      {header}
+      {/* column-reverse keeps the view scrolled to the newest message */}
+      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+        <div aria-live="polite" className="flex flex-col gap-3">
+          {messages.data?.map((message) =>
+            message.from === 'claude' ? (
+              <div
+                key={message.id}
+                className="max-w-[85%] self-start rounded-lg border p-3 text-sm wrap-anywhere"
+              >
+                <Markdown projectId={projectId} text={message.text} />
+              </div>
+            ) : (
+              <UserMessage key={message.id} projectId={projectId} message={message.text} />
+            )
+          )}
+          {send.isPending && sendingHere && (
+            <>
+              <UserMessage projectId={projectId} message={send.variables.text} />
+              <p className="text-sm text-muted-foreground">Waiting for Claude…</p>
+            </>
+          )}
+          {error && <p className="text-sm text-destructive">{error.message}</p>}
+        </div>
+      </div>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+        {images.length > 0 && (
+          <ul aria-label="Images to send" className="flex flex-wrap gap-2">
+            {images.map((image, index) => (
+              <li key={index} className="relative flex h-20 items-center rounded-md border p-1">
+                <ChatImage projectId={projectId} path={image.path} className="max-h-full" />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon-xs"
+                  title="Remove image"
+                  aria-label="Remove image"
+                  onClick={() =>
+                    setDraftImages((current) => current.filter((other) => other !== image))
+                  }
+                  className="absolute -top-2 -right-2 rounded-full border-border"
+                >
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {imageError && (
+          <p role="alert" className="text-sm whitespace-pre-wrap text-destructive">
+            {imageError}
+          </p>
+        )}
+        <textarea
+          ref={input}
+          aria-label="Message to Claude"
+          placeholder="Message Claude, or paste or drop images"
+          value={prompt}
+          onChange={(event) => setPrompt(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          rows={3}
+          className={cn(
+            'rounded-lg border bg-transparent p-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+            isDragging && 'border-dashed border-ring bg-muted'
+          )}
+        />
+        <div className="flex items-center justify-between">
+          <input
+            ref={filePicker}
+            type="file"
+            accept=".png,.jpg,.jpeg,.gif,.webp"
+            multiple
+            hidden
+            onChange={handlePick}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            title="Add images"
+            aria-label="Add images"
+            onClick={() => filePicker.current?.click()}
+          >
+            <Plus />
+          </Button>
+          <Button type="submit" disabled={!canSend}>
+            Send
+          </Button>
+        </div>
+      </form>
+    </main>
+  )
+}

@@ -1,0 +1,39 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { electronAPI } from '@electron-toolkit/preload'
+import type { Api, NewImage } from './index.d'
+
+// Custom APIs for renderer
+const api: Api = {
+  listProjects: () => ipcRenderer.invoke('projects:list'),
+  createProject: () => ipcRenderer.invoke('projects:create'),
+  listTasks: (projectId) => ipcRenderer.invoke('tasks:list', projectId),
+  listChats: (projectId) => ipcRenderer.invoke('chats:list', projectId),
+  listMessages: (chatId) => ipcRenderer.invoke('chats:messages', chatId),
+  addImage: async (projectId, file) => {
+    const path = webUtils.getPathForFile(file)
+    const image: NewImage = path
+      ? { path }
+      : { name: file.name, data: new Uint8Array(await file.arrayBuffer()) }
+    return ipcRenderer.invoke('images:add', projectId, image)
+  },
+  readImage: (projectId, path) => ipcRenderer.invoke('images:read', projectId, path),
+  sendMessage: (projectId, chatId, text, taskId) =>
+    ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId)
+}
+
+// Use `contextBridge` APIs to expose Electron APIs to
+// renderer only if context isolation is enabled, otherwise
+// just add to the DOM global.
+if (process.contextIsolated) {
+  try {
+    contextBridge.exposeInMainWorld('electron', electronAPI)
+    contextBridge.exposeInMainWorld('api', api)
+  } catch (error) {
+    console.error(error)
+  }
+} else {
+  // @ts-ignore (define in dts)
+  window.electron = electronAPI
+  // @ts-ignore (define in dts)
+  window.api = api
+}

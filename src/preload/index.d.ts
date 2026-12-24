@@ -1,0 +1,67 @@
+import { ElectronAPI } from '@electron-toolkit/preload'
+
+export interface Project {
+  id: number
+  name: string
+  projectDirectory: string
+}
+
+export interface ChatSummary {
+  id: number
+  title: string
+  createdAt: Date
+}
+
+export interface ChatMessage {
+  id: number
+  from: 'you' | 'claude'
+  text: string
+}
+
+export interface Task {
+  id: number
+  title: string
+  description: string
+  status: 'open' | 'fixed' | 'cancelled' | 'by_design'
+  resolutionComment: string | null
+  resolvedAt: Date | null
+  createdAt: Date
+  // The task's chat, or null until its first message is saved.
+  chatId: number | null
+}
+
+export type SendResult = { ok: true; chatId: number } | { ok: false; error: string }
+
+// An image on disk, or the contents of one that isn't, such as a pasted screenshot.
+export type NewImage = { path: string } | { path?: undefined; name: string; data: Uint8Array }
+
+export type AddImageResult = { ok: true; path: string } | { ok: false; error: string }
+
+export interface Api {
+  listProjects: () => Promise<Project[]>
+  // Asks the user for a folder. Resolves to null if they cancel.
+  createProject: () => Promise<Project | null>
+  // Open tasks first, then resolved ones, newest first in each.
+  listTasks: (projectId: number) => Promise<Task[]>
+  // Leaves out task chats, which are found through their task.
+  listChats: (projectId: number) => Promise<ChatSummary[]>
+  listMessages: (chatId: number) => Promise<ChatMessage[]>
+  // Makes an image readable by Claude. Resolves to its path, for use in a message.
+  addImage: (projectId: number, file: File) => Promise<AddImageResult>
+  // Resolves to a data URL.
+  readImage: (projectId: number, path: string) => Promise<string>
+  // With a null chatId, starts a new chat, which belongs to the task if taskId is set.
+  sendMessage: (
+    projectId: number,
+    chatId: number | null,
+    text: string,
+    taskId: number | null
+  ) => Promise<SendResult>
+}
+
+declare global {
+  interface Window {
+    electron: ElectronAPI
+    api: Api
+  }
+}

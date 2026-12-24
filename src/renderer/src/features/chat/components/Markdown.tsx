@@ -91,7 +91,7 @@ export const Markdown = memo(function Markdown({
   const components = useMemo(() => createComponents(projectId), [projectId])
 
   return (
-    <div className="prose prose-sm max-w-none dark:prose-invert prose-h1:text-base prose-h2:text-base prose-h3:text-sm prose-code:before:content-none prose-code:after:content-none prose-pre:bg-muted prose-pre:text-foreground [&>:first-child]:mt-0 [&>:last-child]:mb-0">
+    <div className="prose prose-sm max-w-none dark:prose-invert prose-h1:text-base prose-h2:text-base prose-h3:text-sm prose-code:before:content-none prose-code:after:content-none prose-a:text-primary prose-pre:border prose-pre:bg-background prose-pre:text-foreground [&_:not(pre)>code]:rounded-sm [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&>:first-child]:mt-0 [&>:last-child]:mb-0">
       <ReactMarkdown remarkPlugins={plugins} components={components} urlTransform={transformUrl}>
         {text}
       </ReactMarkdown>

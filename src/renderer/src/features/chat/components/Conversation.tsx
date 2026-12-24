@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Plus, Send, Square, X } from 'lucide-react'
+import { Flame, Plus, Send, Square, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@renderer/components/ui/button'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
@@ -7,6 +7,7 @@ import { joinImages, splitImages } from '../lib/image-references'
 import { ChatImage } from './ChatImage'
 import { Markdown } from './Markdown'
 import { UserMessage } from './UserMessage'
+import { Welcome } from './Welcome'
 
 // An image added to the message being written. Its path only works in its own project.
 interface DraftImage {
@@ -47,6 +48,7 @@ export function Conversation({
     send.variables.taskId === taskId &&
     (taskId !== null || send.variables.chatId === chatId)
   const isWaiting = send.isPending && sendingHere
+  const isNew = chatId === null && taskId === null && !isWaiting
   // Bring back a message that failed or was stopped while another view was open.
   const [failed] = useState(() =>
     splitImages(sendingHere && send.isError ? send.variables.text : '')
@@ -130,6 +132,11 @@ export function Conversation({
     void addImages(Array.from(event.dataTransfer.files))
   }
 
+  function handleStarter(text: string): void {
+    setPrompt((current) => [current, text].filter(Boolean).join('\n\n'))
+    input.current?.focus()
+  }
+
   // Enter sends and Shift+Enter adds a line. While an input method is composing, Enter
   // only confirms the typed characters.
   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>): void {
@@ -143,17 +150,18 @@ export function Conversation({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="flex min-w-0 flex-1 flex-col gap-4 p-6"
+      className={cn('flex min-w-0 flex-1 flex-col gap-4 p-6', isNew && 'bg-hearth')}
     >
       {header}
       {/* column-reverse keeps the view scrolled to the newest message */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+        {isNew && !error && <Welcome onPick={handleStarter} />}
         <div aria-live="polite" className="flex flex-col gap-3">
           {messages.data?.map((message) =>
             message.from === 'claude' ? (
               <div
                 key={message.id}
-                className="max-w-[85%] self-start rounded-lg border p-3 text-sm wrap-anywhere"
+                className="max-w-[85%] self-start rounded-xl rounded-bl-sm border bg-card px-4 py-3 text-sm wrap-anywhere"
               >
                 <Markdown projectId={projectId} text={message.text} />
               </div>
@@ -164,7 +172,10 @@ export function Conversation({
           {isWaiting && (
             <>
               <UserMessage projectId={projectId} message={send.variables.text} />
-              <p className="text-sm text-muted-foreground">Waiting for Claude…</p>
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Flame className="size-4 origin-bottom fill-primary/30 text-primary motion-safe:animate-flicker" />
+                Waiting for Claude…
+              </p>
             </>
           )}
           {error && (
@@ -209,7 +220,7 @@ export function Conversation({
         )}
         <div
           className={cn(
-            'flex flex-col rounded-lg border has-[textarea:focus-visible]:border-ring has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/50',
+            'flex flex-col rounded-xl border bg-card transition-shadow has-[textarea:focus-visible]:border-ring/60 has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/25',
             isDragging && 'border-dashed border-ring bg-muted'
           )}
         >

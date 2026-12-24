@@ -1,10 +1,13 @@
-import { ChevronRight, Folder, FolderOpen, Plus, SquarePen } from 'lucide-react'
+import { ChevronRight, Flame, Folder, FolderOpen, Plus, SquarePen } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@renderer/components/ui/button'
-import { TasksLink } from '@renderer/features/task/components/TasksLink'
+import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
+import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import type { Project } from '../../../../../preload/index.d'
 import { ChatList } from './ChatList'
 import { SidebarItem } from './SidebarItem'
+import { SidebarResizer } from './SidebarResizer'
+import { useSidebarWidth } from '../hooks/use-sidebar-width'
 import type { View } from '../views/Chat'
 
 interface SidebarProps {
@@ -33,15 +36,20 @@ export function Sidebar({
   onSelect,
   onCreateProject
 }: SidebarProps): React.JSX.Element {
+  const { width, setWidth, resetWidth } = useSidebarWidth()
   const chatId = view.kind === 'chat' ? view.chatId : null
 
   return (
     <nav
       aria-label="Projects and chats"
-      className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+      style={{ width }}
+      className="relative flex max-w-1/2 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
     >
       <div className="px-2 pt-4 pb-5">
-        <p className="mb-4 px-2 text-sm font-semibold tracking-tight">Promethys</p>
+        <p className="mb-4 flex items-center gap-2 px-2 text-base font-semibold tracking-tight">
+          <Flame className="size-5 fill-primary/30 text-primary" />
+          Promethys
+        </p>
         <SidebarItem
           title={`New chat in ${project.name}`}
           aria-current={view.kind === 'chat' && chatId === null}
@@ -76,10 +84,12 @@ export function Sidebar({
 
           return (
             <div key={id}>
-              <div className="group/project relative">
+              <div className="relative">
                 <SidebarItem
                   title={projectDirectory}
                   aria-expanded={expanded}
+                  // Tasks have no row of their own, so their project is marked instead.
+                  aria-current={id === project.id && view.kind !== 'chat'}
                   onClick={() => onToggle(id)}
                   className={cn('pr-9 font-medium', id === project.id && 'text-sidebar-foreground')}
                 >
@@ -91,39 +101,27 @@ export function Sidebar({
                       expanded && 'rotate-90'
                     )}
                   />
+                  <OpenTaskCount projectId={id} />
                 </SidebarItem>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  title={`New chat in ${name}`}
-                  aria-label={`New chat in ${name}`}
-                  onClick={() => onSelect(id, { kind: 'chat', chatId: null })}
-                  className={cn(
-                    iconButton,
-                    'absolute top-1 right-1 opacity-0 group-hover/project:opacity-100 focus-visible:opacity-100'
-                  )}
-                >
-                  <Plus className="size-3.5" />
-                </Button>
+                <ProjectMenu
+                  projectName={name}
+                  onBrowseTasks={() => onSelect(id, { kind: 'tasks' })}
+                  onNewChat={() => onSelect(id, { kind: 'chat', chatId: null })}
+                  className={cn(iconButton, 'absolute top-1 right-1')}
+                />
               </div>
               {expanded && (
-                <>
-                  <TasksLink
-                    projectId={id}
-                    isCurrent={id === project.id && view.kind !== 'chat'}
-                    onClick={() => onSelect(id, { kind: 'tasks' })}
-                  />
-                  <ChatList
-                    projectId={id}
-                    chatId={id === project.id ? chatId : null}
-                    onSelect={(selected) => onSelect(id, { kind: 'chat', chatId: selected })}
-                  />
-                </>
+                <ChatList
+                  projectId={id}
+                  chatId={id === project.id ? chatId : null}
+                  onSelect={(selected) => onSelect(id, { kind: 'chat', chatId: selected })}
+                />
               )}
             </div>
           )
         })}
       </div>
+      <SidebarResizer width={width} onResize={setWidth} onReset={resetWidth} />
     </nav>
   )
 }

@@ -41,7 +41,7 @@ export function TaskList({
 
   return (
     <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-      <h1 className="text-lg font-medium">Tasks in {projectName}</h1>
+      <h1 className="text-xl font-semibold tracking-tight">Tasks in {projectName}</h1>
       {tasks.error && <p className="text-sm text-destructive">{tasks.error.message}</p>}
       {tasks.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">
@@ -63,7 +63,7 @@ export function TaskList({
                 size="sm"
                 aria-pressed={isShown}
                 onClick={() => toggle(status)}
-                className={isShown ? 'border-ring' : 'opacity-70'}
+                className={isShown ? 'border-primary/50' : 'opacity-70'}
               >
                 <TaskStatus status={status} />
                 <span className="text-xs tabular-nums">{tasks.length}</span>
@@ -90,7 +90,7 @@ export function TaskList({
                 <button
                   type="button"
                   onClick={() => onSelect(task.id)}
-                  className="flex w-full flex-col gap-1.5 rounded-lg border p-3 text-left text-sm transition-colors outline-none hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="flex w-full flex-col gap-1.5 rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors outline-none hover:border-primary/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="font-medium wrap-anywhere">{task.title}</span>

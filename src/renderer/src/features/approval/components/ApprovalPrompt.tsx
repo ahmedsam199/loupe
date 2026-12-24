@@ -17,14 +17,14 @@ export function ApprovalPrompt(): React.JSX.Element | null {
       role="alertdialog"
       aria-labelledby="approval-title"
       aria-describedby="approval-detail approval-warning"
-      className="mx-6 mt-6 flex max-h-[45%] shrink-0 flex-col gap-3 rounded-lg border border-ring bg-card p-4 text-sm"
+      className="mx-6 mt-6 flex max-h-[45%] shrink-0 flex-col gap-3 rounded-xl border border-primary/50 bg-card p-4 text-sm"
     >
       <h2 id="approval-title" className="font-medium">
         Claude wants to {approval.action} in {approval.projectName}
       </h2>
       <pre
         id="approval-detail"
-        className="min-h-0 overflow-auto rounded-md bg-muted p-3 text-xs wrap-anywhere whitespace-pre-wrap"
+        className="min-h-0 overflow-auto rounded-md border bg-background p-3 text-xs wrap-anywhere whitespace-pre-wrap"
       >
         {approval.detail}
       </pre>

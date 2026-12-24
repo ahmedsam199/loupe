@@ -1,8 +1,10 @@
 import { randomBytes } from 'crypto'
+import { basename } from 'path'
 import { createServer, type RequestListener } from 'http'
 import type { AddressInfo } from 'net'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import type { ApprovalRequest } from '../approvals'
 import { registerGitTool } from './git'
 import { registerHttpTools } from './http'
 import { registerScriptTools, ScriptRunner } from './scripts'
@@ -16,6 +18,7 @@ const INSTRUCTIONS = `These tools manage this project's task list, which records
 - When you check the project, create one task per finding, and resolve open tasks that you confirmed in the code are now fixed.
 - Resolve a task as by_design only when the user says so or the project's own code or docs say it is intentional.
 - Resolve a task as cancelled only when the user says so or you confirmed in the code that it was a false alarm or no longer applies.
+- The user is asked to allow each run_script, http_request and load_test call, so make only the calls you need.
 - To stress test an API, start the project with run_script unless it is already running, check the endpoint with http_request, then use load_test.`
 
 const TOOL_NAMES = [
@@ -35,23 +38,41 @@ interface ProjectInfo {
   projectDirectory: string
 }
 
+// Aborting the signal withdraws the question, which counts as a no.
+export type AskUser = (request: ApprovalRequest, signal: AbortSignal) => Promise<boolean>
+
+// Asks whether Claude may do something. Throws, which Claude sees as the result, if it may not.
+export type RequireApproval = (action: string, detail: string, warning?: string) => Promise<void>
+
+// By default Claude Code gives up on a tool after a minute, or after five without progress,
+// but the user may be away.
+const TIMEOUT_ENV = {
+  MCP_TOOL_TIMEOUT: String(24 * 60 * 60 * 1000),
+  CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0' // no limit
+}
+
 // What Claude Code needs to use our tools on one project.
 export interface ProjectTools {
   names: string[]
   mcpConfig: string
   env: Record<string, string>
+  isWaitingForUser: () => boolean
   close: () => void
 }
 
-function createProjectServer(project: ProjectInfo, runner: ScriptRunner): McpServer {
+function createProjectServer(
+  project: ProjectInfo,
+  runner: ScriptRunner,
+  requireApproval: RequireApproval
+): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: '1.0.0' },
     { instructions: INSTRUCTIONS }
   )
   registerTaskTools(server, project.id)
   registerGitTool(server, project.projectDirectory)
-  registerScriptTools(server, runner)
-  registerHttpTools(server)
+  registerScriptTools(server, runner, requireApproval)
+  registerHttpTools(server, requireApproval)
   return server
 }
 
@@ -78,11 +99,28 @@ function listen(): Promise<number> {
 }
 
 // Call close once Claude has finished. It also stops the scripts Claude left running.
-export async function openProjectTools(project: ProjectInfo): Promise<ProjectTools> {
+export async function openProjectTools(
+  project: ProjectInfo,
+  askUser: AskUser
+): Promise<ProjectTools> {
   const port = await listen()
   const runner = new ScriptRunner(project.projectDirectory)
+  const closed = new AbortController()
+  let questions = 0
+
+  async function requireApproval(action: string, detail: string, warning?: string): Promise<void> {
+    const projectName = basename(project.projectDirectory) || project.projectDirectory
+    questions++
+    const allowed = await askUser({ action, detail, warning, projectName }, closed.signal).finally(
+      () => questions--
+    )
+    if (!allowed) throw new Error('The user denied this. Do not try it again or work around it.')
+  }
+
   const token = randomBytes(32).toString('hex')
-  const handler = toNodeHandler(createMcpHandler(() => createProjectServer(project, runner)))
+  const handler = toNodeHandler(
+    createMcpHandler(() => createProjectServer(project, runner, requireApproval))
+  )
   handlers.set(token, (request, response) => void handler(request, response))
 
   return {
@@ -97,8 +135,10 @@ export async function openProjectTools(project: ProjectInfo): Promise<ProjectToo
         }
       }
     }),
-    env: { [TOKEN_VARIABLE]: token },
+    env: { [TOKEN_VARIABLE]: token, ...TIMEOUT_ENV },
+    isWaitingForUser: () => questions > 0,
     close: () => {
+      closed.abort()
       handlers.delete(token)
       runner.stopAll()
     }

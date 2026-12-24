@@ -30,6 +30,17 @@ export interface Task {
   chatId: number | null
 }
 
+// Something Claude may only do once the user allows it.
+export interface Approval {
+  id: number
+  // Completes "Claude wants to …".
+  action: string
+  detail: string
+  // What to consider before allowing it.
+  warning?: string
+  projectName: string
+}
+
 export type SendResult =
   { ok: true; chatId: number } | { ok: false; error: string; stopped: boolean }
 
@@ -60,6 +71,11 @@ export interface Api {
   ) => Promise<SendResult>
   // Stops the message being sent, if there is one. Its sendMessage then resolves as stopped.
   stopMessage: () => Promise<void>
+  // What Claude is waiting for the user to allow, oldest first.
+  listApprovals: () => Promise<Approval[]>
+  answerApproval: (id: number, allowed: boolean) => Promise<void>
+  // Returns a function that stops listening.
+  onApprovalsChanged: (listener: () => void) => () => void
 }
 
 declare global {

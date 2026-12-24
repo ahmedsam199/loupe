@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
+import { answerApproval, askUser, listApprovals } from './approvals'
 import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
@@ -95,12 +96,25 @@ app.whenReady().then(() => {
       text: string,
       taskId: number | null
     ) => {
+      const window = event.sender
+      const { id } = window
       const controller = new AbortController()
-      sending.set(event.sender.id, controller)
+      const stop = (): void => controller.abort()
+      sending.set(id, controller)
+      // Without its page, nobody could stop Claude or answer what it asks.
+      window.once('destroyed', stop)
+      window.once('did-navigate', stop)
       try {
         return {
           ok: true,
-          chatId: await sendMessage(projectId, chatId, text, taskId, controller.signal)
+          chatId: await sendMessage(
+            projectId,
+            chatId,
+            text,
+            taskId,
+            controller.signal,
+            (request, signal) => askUser(window, request, signal)
+          )
         }
       } catch (error) {
         return {
@@ -109,11 +123,18 @@ app.whenReady().then(() => {
           stopped: error instanceof StoppedError
         }
       } finally {
-        if (sending.get(event.sender.id) === controller) sending.delete(event.sender.id)
+        window.off('destroyed', stop)
+        window.off('did-navigate', stop)
+        if (sending.get(id) === controller) sending.delete(id)
       }
     }
   )
   ipcMain.handle('chats:stop', (event) => sending.get(event.sender.id)?.abort())
+
+  ipcMain.handle('approvals:list', (event) => listApprovals(event.sender))
+  ipcMain.handle('approvals:answer', (event, id: number, allowed: boolean) =>
+    answerApproval(event.sender, id, allowed)
+  )
 
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))

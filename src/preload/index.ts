@@ -19,7 +19,14 @@ const api: Api = {
   readImage: (projectId, path) => ipcRenderer.invoke('images:read', projectId, path),
   sendMessage: (projectId, chatId, text, taskId) =>
     ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId),
-  stopMessage: () => ipcRenderer.invoke('chats:stop')
+  stopMessage: () => ipcRenderer.invoke('chats:stop'),
+  listApprovals: () => ipcRenderer.invoke('approvals:list'),
+  answerApproval: (id, allowed) => ipcRenderer.invoke('approvals:answer', id, allowed),
+  onApprovalsChanged: (listener) => {
+    const handler = (): void => listener()
+    ipcRenderer.on('approvals:changed', handler)
+    return () => ipcRenderer.off('approvals:changed', handler)
+  }
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

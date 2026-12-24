@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Conversation } from '../components/Conversation'
 import { Sidebar } from '../components/Sidebar'
 import { Button } from '@renderer/components/ui/button'
+import { ApprovalPrompt } from '@renderer/features/approval/components/ApprovalPrompt'
 import { useCreateProject, useProjects } from '@renderer/features/project/hooks/use-projects'
 import { TaskHeader } from '@renderer/features/task/components/TaskHeader'
 import { TaskList, type TaskStatusValue } from '@renderer/features/task/components/TaskList'
@@ -113,40 +114,43 @@ function Chat(): React.JSX.Element {
         onSelect={select}
         onCreateProject={handleCreateProject}
       />
-      {view.kind === 'chat' && (
-        <Conversation
-          projectId={project.id}
-          chatId={view.chatId}
-          taskId={null}
-          send={send}
-          // Open the saved chat, unless the user has moved to another one while waiting.
-          onSaved={(chatId) =>
-            setSelection((current) =>
-              current === selection
-                ? { projectId: project.id, view: { kind: 'chat', chatId } }
-                : current
-            )
-          }
-        />
-      )}
-      {view.kind === 'tasks' && (
-        <TaskList
-          projectId={project.id}
-          projectName={project.name}
-          shown={taskStatuses}
-          onShownChange={setTaskStatuses}
-          onSelect={(taskId) => select(project.id, { kind: 'task', taskId })}
-        />
-      )}
-      {view.kind === 'task' && (
-        <TaskChat
-          key={view.taskId}
-          projectId={project.id}
-          taskId={view.taskId}
-          send={send}
-          onBack={() => select(project.id, { kind: 'tasks' })}
-        />
-      )}
+      <div className="flex min-w-0 flex-1 flex-col *:min-h-0">
+        <ApprovalPrompt />
+        {view.kind === 'chat' && (
+          <Conversation
+            projectId={project.id}
+            chatId={view.chatId}
+            taskId={null}
+            send={send}
+            // Open the saved chat, unless the user has moved to another one while waiting.
+            onSaved={(chatId) =>
+              setSelection((current) =>
+                current === selection
+                  ? { projectId: project.id, view: { kind: 'chat', chatId } }
+                  : current
+              )
+            }
+          />
+        )}
+        {view.kind === 'tasks' && (
+          <TaskList
+            projectId={project.id}
+            projectName={project.name}
+            shown={taskStatuses}
+            onShownChange={setTaskStatuses}
+            onSelect={(taskId) => select(project.id, { kind: 'task', taskId })}
+          />
+        )}
+        {view.kind === 'task' && (
+          <TaskChat
+            key={view.taskId}
+            projectId={project.id}
+            taskId={view.taskId}
+            send={send}
+            onBack={() => select(project.id, { kind: 'tasks' })}
+          />
+        )}
+      </div>
     </div>
   )
 }

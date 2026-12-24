@@ -3,6 +3,7 @@ import { existsSync, readFileSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
+import type { RequireApproval } from '.'
 import { keepEnd, resolveInside } from './paths'
 
 const MAX_OUTPUT = 20_000
@@ -12,6 +13,14 @@ const MAX_RUNNING = 5
 // or db:reset, could do damage.
 const SAFE_SCRIPT = /^(dev|start|serve|preview|test|build|lint|typecheck|check)(:[\w.-]+)*$/
 const UNSAFE_VARIANT = /deploy|publish|release|prod|reset|drop|seed|migrat|clean|fix|write|update/i
+
+interface Command {
+  cwd: string
+  // Such as npm run test.
+  line: string
+  // What the script does, from package.json.
+  script: string
+}
 
 interface Script {
   child: ChildProcess
@@ -86,8 +95,8 @@ export class ScriptRunner {
 
   constructor(private readonly directory: string) {}
 
-  start(name: string, folder: string): number {
-    if (this.closed) throw new Error('This chat has already finished.')
+  // Checks that a script may be run, without running it.
+  prepare(name: string, folder: string): Command {
     const cwd = resolveInside(this.directory, folder)
     const scripts = readScripts(cwd)
     const allowed = Object.keys(scripts).filter(
@@ -99,12 +108,17 @@ export class ScriptRunner {
         `"${name}" can't be run. Scripts you can run here: ${allowed.join(', ') || 'none'}.`
       )
     }
+    const manager = packageManager(realpathSync(this.directory), cwd)
+    return { cwd, line: `${manager} run ${name}`, script: scripts[name] }
+  }
+
+  start({ cwd, line }: Command): number {
+    if (this.closed) throw new Error('This chat has already finished.')
     if ([...this.scripts.values()].filter(({ result }) => result === null).length >= MAX_RUNNING) {
       throw new Error(`${MAX_RUNNING} scripts are already running. Stop one first.`)
     }
 
-    const manager = packageManager(realpathSync(this.directory), cwd)
-    const child = spawn(`${manager} run ${name}`, {
+    const child = spawn(line, {
       cwd,
       env: scriptEnvironment(),
       shell: true, // npm and the others are .cmd files on Windows
@@ -168,7 +182,11 @@ export class ScriptRunner {
   }
 }
 
-export function registerScriptTools(server: McpServer, runner: ScriptRunner): void {
+export function registerScriptTools(
+  server: McpServer,
+  runner: ScriptRunner,
+  requireApproval: RequireApproval
+): void {
   const id = z.number().int().describe('The number run_script returned')
   // Claude Code gives up on a tool call that takes much longer.
   const waitSeconds = z.number().min(0).max(45)
@@ -187,8 +205,15 @@ export function registerScriptTools(server: McpServer, runner: ScriptRunner): vo
         waitSeconds: waitSeconds.default(10)
       })
     },
-    async ({ name, folder, waitSeconds }) =>
-      reply(await runner.read(runner.start(name, folder), waitSeconds))
+    async ({ name, folder, waitSeconds }) => {
+      const command = runner.prepare(name, folder)
+      await requireApproval(
+        'run a script',
+        `${command.line}\n\nRuns: ${command.script}\nIn: ${command.cwd}`,
+        'This script can access the internet and change files.'
+      )
+      return reply(await runner.read(runner.start(command), waitSeconds))
+    }
   )
   server.registerTool(
     'read_script',

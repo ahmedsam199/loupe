@@ -4,7 +4,7 @@ import { askClaude } from './claude'
 import { db } from './db'
 import { chats, messages, projects } from './db/schema'
 import { imagesDirectory } from './images'
-import { openProjectTools } from './tools'
+import { openProjectTools, type AskUser } from './tools'
 import { getTask, type TaskRow } from './tasks'
 
 // Newest first, titled with the first message. Task chats are opened from their task instead.
@@ -56,7 +56,8 @@ export async function sendMessage(
   chatId: number | null,
   text: string,
   taskId: number | null,
-  signal: AbortSignal
+  signal: AbortSignal,
+  askUser: AskUser
 ): Promise<number> {
   const project = db.select().from(projects).where(eq(projects.id, projectId)).get()
   if (!project) throw new Error('This project no longer exists.')
@@ -70,7 +71,7 @@ export async function sendMessage(
   if (!chat && taskId !== null && !task) throw new Error('This task no longer exists.')
 
   const images = imagesDirectory(projectId)
-  const projectTools = await openProjectTools(project)
+  const projectTools = await openProjectTools(project, askUser)
   const answer = await askClaude(
     task ? introduceTask(task, text) : text,
     project.projectDirectory,

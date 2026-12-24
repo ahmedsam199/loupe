@@ -2,7 +2,8 @@ import { spawn } from 'child_process'
 import { existsSync } from 'fs'
 import type { ProjectTools } from './tools'
 
-// Checking a whole project and recording what it finds takes a while.
+// Checking a whole project and recording what it finds takes a while. Time spent waiting for
+// the user to allow something doesn't count.
 const TIMEOUT_MS = 600_000
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
@@ -59,6 +60,8 @@ Rules:
 - Read the code before you answer. Never guess. Say "unknown" if you are not sure.
 - You cannot edit files. Show fixes as code in your answer.
 - Use short, simple English.
+- The app asks the user to allow or deny every script, API call and load test. Call the tool directly instead of asking in your answer.
+- If the user denies something, do not try it again or work around it. Say what you could not check.
 
 Images:
 - The chat shows images. To show an image file from the project, write ![description](path/from/project/root.png).
@@ -91,8 +94,17 @@ Images:
         // Continue in a copy, so Claude forgets a message that was stopped or failed.
         ...(sessionId ? ['--resume', sessionId, '--fork-session'] : [])
       ],
-      { cwd: directory, env, windowsHide: true, timeout: TIMEOUT_MS, signal }
+      { cwd: directory, env, windowsHide: true, signal }
     )
+
+    let workedMs = 0
+    let timedOut = false
+    const timer = setInterval(() => {
+      if (!projectTools.isWaitingForUser()) workedMs += 1000
+      if (workedMs < TIMEOUT_MS) return
+      timedOut = true
+      child.kill()
+    }, 1000)
 
     let stdout = ''
     let stderr = ''
@@ -100,12 +112,14 @@ Images:
     child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
     child.on('error', (error: NodeJS.ErrnoException) => {
+      clearInterval(timer)
       if (error.name === 'AbortError') return reject(new StoppedError())
       reject(error.code === 'ENOENT' ? new Error('Claude Code was not found on your PATH.') : error)
     })
 
-    child.on('close', (code, killedBy) => {
-      if (killedBy) return reject(new Error('Claude took too long to reply.'))
+    child.on('close', (code) => {
+      clearInterval(timer)
+      if (timedOut) return reject(new Error('Claude took too long to reply.'))
       try {
         const reply = JSON.parse(stdout) as {
           is_error: boolean

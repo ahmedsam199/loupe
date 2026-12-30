@@ -76,8 +76,8 @@ app.whenReady().then(() => {
   ipcMain.handle('projects:create', (event) =>
     createProject(BrowserWindow.fromWebContents(event.sender)!)
   )
-  ipcMain.handle('tasks:list', (_, projectId: number) => listTasks(projectId))
-  ipcMain.handle('chats:list', (_, projectId: number) => listChats(projectId))
+  ipcMain.handle('tasks:list', (_, projectId: number | null) => listTasks(projectId))
+  ipcMain.handle('chats:list', (_, projectId: number | null) => listChats(projectId))
   ipcMain.handle('chats:messages', (_, chatId: number) => listMessages(chatId))
   ipcMain.handle('images:add', (_, projectId: number, image: NewImage) => {
     try {

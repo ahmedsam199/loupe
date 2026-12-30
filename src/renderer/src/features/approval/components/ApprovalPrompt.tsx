@@ -1,7 +1,16 @@
 import { Button } from '@renderer/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle
+} from '@renderer/components/ui/card'
 import { useApprovals } from '../hooks/use-approvals'
 
 // Shown above every view, since Claude waits for the answer even when another chat is open.
+// It is not a modal dialog, so the user can look around before answering.
 export function ApprovalPrompt(): React.JSX.Element | null {
   const approvals = useApprovals().data ?? []
   const approval = approvals[0]
@@ -13,27 +22,32 @@ export function ApprovalPrompt(): React.JSX.Element | null {
   }
 
   return (
-    <section
+    <Card
+      size="sm"
       role="alertdialog"
       aria-labelledby="approval-title"
       aria-describedby="approval-detail approval-warning"
-      className="mx-6 mt-6 flex max-h-[45%] shrink-0 flex-col gap-3 rounded-xl border border-primary/50 bg-card p-4 text-sm"
+      className="mx-6 mt-6 max-h-[45%] shrink-0 ring-primary/50"
     >
-      <h2 id="approval-title" className="font-medium">
-        Claude wants to {approval.action} in {approval.projectName}
-      </h2>
-      <pre
-        id="approval-detail"
-        className="min-h-0 overflow-auto rounded-md border bg-background p-3 text-xs wrap-anywhere whitespace-pre-wrap"
-      >
-        {approval.detail}
-      </pre>
-      {approval.warning && (
-        <p id="approval-warning" className="text-xs text-muted-foreground">
-          {approval.warning}
-        </p>
-      )}
-      <div className="flex items-center gap-2">
+      <CardHeader>
+        <CardTitle id="approval-title">
+          Claude wants to {approval.action} in {approval.projectName}
+        </CardTitle>
+        {approval.warning && (
+          <CardDescription id="approval-warning" className="text-xs">
+            {approval.warning}
+          </CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="flex min-h-0 flex-col">
+        <pre
+          id="approval-detail"
+          className="min-h-0 overflow-auto rounded-md border bg-background p-3 text-xs wrap-anywhere whitespace-pre-wrap"
+        >
+          {approval.detail}
+        </pre>
+      </CardContent>
+      <CardFooter className="gap-2">
         <span className="mr-auto text-xs text-muted-foreground">
           {approvals.length > 1 && `${approvals.length - 1} more waiting`}
         </span>
@@ -41,7 +55,7 @@ export function ApprovalPrompt(): React.JSX.Element | null {
           Deny
         </Button>
         <Button onClick={(event) => answer(event, true)}>Allow</Button>
-      </div>
-    </section>
+      </CardFooter>
+    </Card>
   )
 }

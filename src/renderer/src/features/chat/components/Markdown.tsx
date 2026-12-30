@@ -1,6 +1,12 @@
 import { isValidElement, memo, useMemo, useState } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { Button } from '@renderer/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger
+} from '@renderer/components/ui/collapsible'
 import { ChatImage } from './ChatImage'
 
 const plugins = [remarkGfm]
@@ -18,10 +24,16 @@ function Drawing({ svg, code }: { svg: string; code: React.ReactNode }): React.J
         onError={() => setFailed(true)}
         className="my-0 max-h-120 max-w-full rounded-md bg-white object-contain"
       />
-      <details className="mt-1 text-xs text-muted-foreground">
-        <summary>Show code</summary>
-        <pre>{code}</pre>
-      </details>
+      <Collapsible className="mt-1">
+        <CollapsibleTrigger asChild>
+          <Button variant="ghost" size="xs" className="text-muted-foreground">
+            Show code
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <pre>{code}</pre>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

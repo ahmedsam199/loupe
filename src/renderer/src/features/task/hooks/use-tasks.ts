@@ -1,8 +1,13 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import type { Task } from '../../../../../preload/index.d'
 
-export const tasksKey = (projectId: number): unknown[] => ['tasks', projectId]
+// Also covers the lists of single projects.
+export const tasksKey = ['tasks']
 
-export function useTasks(projectId: number): UseQueryResult<Task[]> {
-  return useQuery({ queryKey: tasksKey(projectId), queryFn: () => window.api.listTasks(projectId) })
+// With null, the tasks of every project.
+export function useTasks(projectId: number | null): UseQueryResult<Task[]> {
+  return useQuery({
+    queryKey: [...tasksKey, projectId],
+    queryFn: () => window.api.listTasks(projectId)
+  })
 }

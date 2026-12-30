@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Check, Flame, LoaderCircle, X } from 'lucide-react'
+import { Check, ChevronRight, Flame, X } from 'lucide-react'
+import { Button } from '@renderer/components/ui/button'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger
+} from '@renderer/components/ui/collapsible'
+import { Spinner } from '@renderer/components/ui/spinner'
 import { useApprovals } from '@renderer/features/approval/hooks/use-approvals'
 import type { ProgressItem } from '../../../../../preload/index.d'
 import { useProgress } from '../hooks/use-chats'
@@ -12,7 +19,7 @@ type Section = { kind: 'text'; text: string } | { kind: 'steps'; steps: Progress
 const RECENT_STEPS = 5
 
 const statuses = {
-  running: { label: 'Running', Icon: LoaderCircle, color: 'text-primary motion-safe:animate-spin' },
+  running: { label: 'Running', Icon: Spinner, color: 'text-primary motion-reduce:animate-none' },
   done: { label: 'Done', Icon: Check, color: 'text-status-fixed' },
   failed: { label: 'Failed', Icon: X, color: 'text-destructive' }
 }
@@ -56,12 +63,17 @@ function Steps({ steps }: { steps: ProgressStep[] }): React.JSX.Element {
   return (
     <div className="flex max-w-[85%] flex-col gap-1 text-xs text-muted-foreground">
       {older.length > 0 && (
-        <details>
-          <summary className="mb-1 cursor-pointer">
-            {older.length} earlier {older.length === 1 ? 'step' : 'steps'}
-          </summary>
-          <StepList steps={older} />
-        </details>
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="xs" className="group -ml-2">
+              <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
+              {older.length} earlier {older.length === 1 ? 'step' : 'steps'}
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <StepList steps={older} />
+          </CollapsibleContent>
+        </Collapsible>
       )}
       <StepList steps={steps.slice(-RECENT_STEPS)} />
     </div>
@@ -99,10 +111,7 @@ export function LiveProgress({ projectId, startedAt }: LiveProgressProps): React
     <div aria-live="off" className="flex flex-col gap-3">
       {sections.map((section, index) =>
         section.kind === 'text' ? (
-          <div
-            key={index}
-            className="max-w-[85%] self-start rounded-xl rounded-bl-sm border bg-card px-4 py-3 text-sm wrap-anywhere"
-          >
+          <div key={index} className="max-w-[85%] self-start py-1 text-sm wrap-anywhere">
             <Markdown projectId={projectId} text={section.text} />
           </div>
         ) : (

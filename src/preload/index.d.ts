@@ -8,6 +8,7 @@ export interface Project {
 
 export interface ChatSummary {
   id: number
+  projectId: number
   title: string
   createdAt: Date
 }
@@ -20,6 +21,7 @@ export interface ChatMessage {
 
 export interface Task {
   id: number
+  projectId: number
   title: string
   description: string
   status: 'open' | 'fixed' | 'cancelled' | 'by_design'
@@ -65,10 +67,10 @@ export interface Api {
   listProjects: () => Promise<Project[]>
   // Asks the user for a folder. Resolves to null if they cancel.
   createProject: () => Promise<Project | null>
-  // Open tasks first, then resolved ones, newest first in each.
-  listTasks: (projectId: number) => Promise<Task[]>
-  // Leaves out task chats, which are found through their task.
-  listChats: (projectId: number) => Promise<ChatSummary[]>
+  // Open tasks first, then resolved ones, newest first in each. With null, of every project.
+  listTasks: (projectId: number | null) => Promise<Task[]>
+  // Leaves out task chats, which are found through their task. With null, of every project.
+  listChats: (projectId: number | null) => Promise<ChatSummary[]>
   listMessages: (chatId: number) => Promise<ChatMessage[]>
   // Makes an image readable by Claude. Resolves to its path, for use in a message.
   addImage: (projectId: number, file: File) => Promise<AddImageResult>

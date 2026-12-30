@@ -1,6 +1,8 @@
-import { Button } from '@renderer/components/ui/button'
-import { formatAge } from '@renderer/lib/format-age'
-import type { Task } from '../../../../../preload/index.d'
+import { ErrorAlert } from '@renderer/components/ErrorAlert'
+import { ListRow, RowList } from '@renderer/components/ListRow'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@renderer/components/ui/empty'
+import { ToggleGroup, ToggleGroupItem } from '@renderer/components/ui/toggle-group'
+import type { Project, Task } from '../../../../../preload/index.d'
 import { useTasks } from '../hooks/use-tasks'
 import { TaskStatus } from './TaskStatus'
 
@@ -10,17 +12,20 @@ export type TaskStatusValue = Task['status']
 const STATUSES: TaskStatusValue[] = ['open', 'fixed', 'cancelled', 'by_design']
 
 interface TaskListProps {
-  projectId: number
-  projectName: string
+  title: string
+  // With null, lists the tasks of every project and names the project of each.
+  projectId: number | null
+  projects: Project[]
   // The statuses whose tasks are listed.
   shown: TaskStatusValue[]
   onShownChange: (shown: TaskStatusValue[]) => void
-  onSelect: (taskId: number) => void
+  onSelect: (task: Task) => void
 }
 
 export function TaskList({
+  title,
   projectId,
-  projectName,
+  projects,
   shown,
   onShownChange,
   onSelect
@@ -33,85 +38,76 @@ export function TaskList({
   }))
   const visibleGroups = groups.filter((group) => group.isShown && group.tasks.length > 0)
 
-  function toggle(status: TaskStatusValue): void {
-    onShownChange(
-      shown.includes(status) ? shown.filter((other) => other !== status) : [...shown, status]
-    )
-  }
-
   return (
-    <main className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
-      <h1 className="text-xl font-semibold tracking-tight">Tasks in {projectName}</h1>
-      {tasks.error && <p className="text-sm text-destructive">{tasks.error.message}</p>}
-      {tasks.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          No tasks yet. Ask Claude in a chat to check this project and it will add what it finds
-          here.
-        </p>
-      )}
-      {tasks.data && tasks.data.length > 0 && (
-        <>
-          <div
-            role="group"
-            aria-label="Filter by status"
-            className="flex flex-wrap gap-2 cursor-pointer"
-          >
-            {groups.map(({ status, isShown, tasks }) => (
-              <Button
-                key={status}
-                variant={isShown ? 'secondary' : 'outline'}
-                size="sm"
-                aria-pressed={isShown}
-                onClick={() => toggle(status)}
-                className={isShown ? 'border-primary/50' : 'opacity-70'}
-              >
-                <TaskStatus status={status} />
-                <span className="text-xs tabular-nums">{tasks.length}</span>
-              </Button>
-            ))}
-          </div>
-          {visibleGroups.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {shown.length === 0
-                ? 'Pick a status to see its tasks.'
-                : 'No tasks with the selected statuses.'}
-            </p>
-          )}
-        </>
-      )}
-      {visibleGroups.map(({ status, tasks }) => (
-        <section key={status} className="flex flex-col gap-2">
-          <h2>
-            <TaskStatus status={status} />
-          </h2>
-          <ul className="flex flex-col gap-2">
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(task.id)}
-                  className="flex w-full flex-col gap-1.5 rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors outline-none hover:border-primary/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+    <main className="min-w-0 flex-1 overflow-y-auto p-6">
+      <div className="mx-auto flex max-w-4xl flex-col gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        {tasks.error && <ErrorAlert message={tasks.error.message} />}
+        {tasks.data?.length === 0 && (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No tasks yet</EmptyTitle>
+              <EmptyDescription>
+                Ask Claude in a chat to check a project and it will add what it finds here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        )}
+        {tasks.data && tasks.data.length > 0 && (
+          <>
+            <ToggleGroup
+              type="multiple"
+              variant="outline"
+              size="sm"
+              aria-label="Filter by status"
+              value={shown}
+              onValueChange={(values) => onShownChange(values as TaskStatusValue[])}
+              className="flex-wrap"
+            >
+              {groups.map(({ status, isShown, tasks }) => (
+                <ToggleGroupItem
+                  key={status}
+                  value={status}
+                  className={isShown ? 'border-primary/50' : 'opacity-70'}
                 >
-                  <span className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium wrap-anywhere">{task.title}</span>
-                    <time
-                      dateTime={task.createdAt.toISOString()}
-                      className="shrink-0 text-xs text-muted-foreground tabular-nums"
-                    >
-                      {formatAge(task.createdAt)}
-                    </time>
-                  </span>
-                  {task.resolutionComment && (
-                    <span className="line-clamp-2 text-muted-foreground wrap-anywhere">
-                      {task.resolutionComment}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                  <TaskStatus status={status} />
+                  <span className="text-xs tabular-nums">{tasks.length}</span>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {visibleGroups.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {shown.length === 0
+                  ? 'Pick a status to see its tasks.'
+                  : 'No tasks with the selected statuses.'}
+              </p>
+            )}
+          </>
+        )}
+        {visibleGroups.map(({ status, tasks }) => (
+          <section key={status} className="flex flex-col gap-2">
+            <h2>
+              <TaskStatus status={status} />
+            </h2>
+            <RowList>
+              {tasks.map((task) => (
+                <ListRow
+                  key={task.id}
+                  title={task.title}
+                  projectName={
+                    projectId === null
+                      ? projects.find(({ id }) => id === task.projectId)?.name
+                      : undefined
+                  }
+                  date={task.createdAt}
+                  detail={task.resolutionComment}
+                  onClick={() => onSelect(task)}
+                />
+              ))}
+            </RowList>
+          </section>
+        ))}
+      </div>
     </main>
   )
 }

@@ -1,3 +1,4 @@
+import { Badge } from '@renderer/components/ui/badge'
 import { useTasks } from '../hooks/use-tasks'
 
 // Shows nothing when no tasks are open.
@@ -8,12 +9,12 @@ export function OpenTaskCount({ projectId }: { projectId: number }): React.JSX.E
 
   const label = `${count} open ${count === 1 ? 'task' : 'tasks'}`
   return (
-    <span
+    <Badge
       title={label}
       aria-label={label}
-      className="ml-auto shrink-0 rounded-full bg-primary/15 px-1.5 text-[0.6875rem] font-medium text-primary tabular-nums"
+      className="ml-auto bg-primary/15 px-1.5 text-primary tabular-nums"
     >
       {count}
-    </span>
+    </Badge>
   )
 }

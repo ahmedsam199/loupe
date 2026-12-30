@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react'
 import { Plus, Send, Square, X } from 'lucide-react'
 import { cn } from 'cn'
+import { ErrorAlert } from '@renderer/components/ErrorAlert'
 import { Button } from '@renderer/components/ui/button'
+import { Input } from '@renderer/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea
+} from '@renderer/components/ui/input-group'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
 import { joinImages, splitImages } from '../lib/image-references'
 import { ChatImage } from './ChatImage'
@@ -160,10 +168,7 @@ export function Conversation({
         <div aria-live="polite" className="flex flex-col gap-3">
           {messages.data?.map((message) =>
             message.from === 'claude' ? (
-              <div
-                key={message.id}
-                className="max-w-[85%] self-start rounded-xl rounded-bl-sm border bg-card px-4 py-3 text-sm wrap-anywhere"
-              >
+              <div key={message.id} className="max-w-[85%] self-start py-1 text-sm wrap-anywhere">
                 <Markdown projectId={projectId} text={message.text} />
               </div>
             ) : (
@@ -176,15 +181,10 @@ export function Conversation({
               <LiveProgress projectId={projectId} startedAt={send.submittedAt} />
             </>
           )}
-          {error && (
-            <p
-              className={cn(
-                'text-sm',
-                error instanceof StoppedError ? 'text-muted-foreground' : 'text-destructive'
-              )}
-            >
-              {error.message}
-            </p>
+          {error instanceof StoppedError ? (
+            <p className="text-sm text-muted-foreground">{error.message}</p>
+          ) : (
+            error && <ErrorAlert message={error.message} />
           )}
         </div>
       </div>
@@ -211,19 +211,18 @@ export function Conversation({
             ))}
           </ul>
         )}
-        {imageError && (
-          <p role="alert" className="text-sm whitespace-pre-wrap text-destructive">
-            {imageError}
-          </p>
-        )}
-        <div
-          className={cn(
-            'flex flex-col rounded-xl border bg-card transition-shadow has-[textarea:focus-visible]:border-ring/60 has-[textarea:focus-visible]:ring-3 has-[textarea:focus-visible]:ring-ring/25',
-            isDragging && 'border-dashed border-ring bg-muted'
-          )}
-        >
+        {imageError && <ErrorAlert message={imageError} />}
+        <Input
+          ref={filePicker}
+          type="file"
+          accept=".png,.jpg,.jpeg,.gif,.webp"
+          multiple
+          onChange={handlePick}
+          className="hidden"
+        />
+        <InputGroup className={cn(isDragging && 'border-dashed border-ring')}>
           {/* Grows with the message, then scrolls. */}
-          <textarea
+          <InputGroupTextarea
             ref={input}
             aria-label="Message to Claude"
             placeholder="Message Claude, or paste or drop images"
@@ -231,32 +230,22 @@ export function Conversation({
             onChange={(event) => setPrompt(event.target.value)}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
-            className="field-sizing-content max-h-60 min-h-16 resize-none bg-transparent p-3 text-sm outline-none"
+            className="max-h-60 text-sm"
           />
-          <div className="flex items-center gap-2 p-2 pt-0">
-            <input
-              ref={filePicker}
-              type="file"
-              accept=".png,.jpg,.jpeg,.gif,.webp"
-              multiple
-              hidden
-              onChange={handlePick}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
+          <InputGroupAddon align="block-end">
+            <InputGroupButton
+              size="icon-sm"
               title="Add images"
               aria-label="Add images"
               onClick={() => filePicker.current?.click()}
               className="mr-auto"
             >
               <Plus />
-            </Button>
+            </InputGroupButton>
             {isWaiting ? (
-              <Button
-                type="button"
-                size="icon"
+              <InputGroupButton
+                variant="default"
+                size="icon-sm"
                 title="Stop"
                 aria-label="Stop"
                 // The second click of a double click on Send lands here, and must not stop it.
@@ -265,14 +254,23 @@ export function Conversation({
                 }}
               >
                 <Square className="fill-current" />
-              </Button>
+              </InputGroupButton>
             ) : (
-              <Button type="submit" size="icon" title="Send" aria-label="Send" disabled={!canSend}>
+              <InputGroupButton
+                type="submit"
+                variant="default"
+                size="icon-sm"
+                title="Send"
+                aria-label="Send"
+                // Not disabled, which would fade the whole input group. handleSubmit ignores it.
+                aria-disabled={!canSend}
+                className="aria-disabled:cursor-default aria-disabled:opacity-50"
+              >
                 <Send />
-              </Button>
+              </InputGroupButton>
             )}
-          </div>
-        </div>
+          </InputGroupAddon>
+        </InputGroup>
       </form>
     </main>
   )

@@ -1,7 +1,8 @@
-import Chat from './features/chat/views/Chat'
+import { RouterProvider } from 'react-router/dom'
+import { router } from './router'
 
 function App(): React.JSX.Element {
-  return <Chat />
+  return <RouterProvider router={router} />
 }
 
 export default App

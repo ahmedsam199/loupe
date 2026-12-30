@@ -8,7 +8,8 @@ import { openProjectTools, type AskUser } from './tools'
 import { getTask, type TaskRow } from './tasks'
 
 // Newest first, titled with the first message. Task chats are opened from their task instead.
-export function listChats(projectId: number): ChatSummary[] {
+// With null, the chats of every project.
+export function listChats(projectId: number | null): ChatSummary[] {
   const first = db
     .select({ messageId: min(messages.id).as('message_id') })
     .from(messages)
@@ -16,11 +17,19 @@ export function listChats(projectId: number): ChatSummary[] {
     .as('first')
 
   return db
-    .select({ id: chats.id, title: messages.text, createdAt: chats.createdAt })
+    .select({
+      id: chats.id,
+      projectId: projects.id,
+      title: messages.text,
+      createdAt: chats.createdAt
+    })
     .from(chats)
+    .innerJoin(projects, eq(projects.id, chats.projectId))
     .innerJoin(messages, eq(messages.chatId, chats.id))
     .innerJoin(first, eq(first.messageId, messages.id))
-    .where(and(eq(chats.projectId, projectId), isNull(chats.taskId)))
+    .where(
+      and(projectId === null ? undefined : eq(chats.projectId, projectId), isNull(chats.taskId))
+    )
     .orderBy(desc(chats.id))
     .all()
 }
@@ -82,6 +91,7 @@ export async function sendMessage(
     onProgress,
     chat?.sessionId ?? undefined
   ).finally(projectTools.close)
+  console.log(answer)
 
   return db.transaction((tx) => {
     let id = chat?.id

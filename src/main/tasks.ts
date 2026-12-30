@@ -6,13 +6,13 @@ import { chats, tasks } from './db/schema'
 export type TaskRow = typeof tasks.$inferSelect
 export type Resolution = Exclude<TaskRow['status'], 'open'>
 
-// Open tasks first, then resolved ones, newest first in each.
-export function listTasks(projectId: number): Task[] {
+// Open tasks first, then resolved ones, newest first in each. With null, of every project.
+export function listTasks(projectId: number | null): Task[] {
   return db
     .select({ ...getTableColumns(tasks), chatId: chats.id })
     .from(tasks)
     .leftJoin(chats, eq(chats.taskId, tasks.id))
-    .where(eq(tasks.projectId, projectId))
+    .where(projectId === null ? undefined : eq(tasks.projectId, projectId))
     .orderBy(desc(sql`${tasks.status} = 'open'`), desc(tasks.id))
     .all()
 }

@@ -17,12 +17,17 @@ interface NewMessage {
   text: string
 }
 
-const chatsKey = (projectId: number): unknown[] => ['chats', projectId]
+// Also covers the lists of single projects.
+const chatsKey = ['chats']
 const progressKey = ['progress']
 const messagesKey = (chatId: number | null): unknown[] => ['messages', chatId]
 
-export function useChats(projectId: number): UseQueryResult<ChatSummary[]> {
-  return useQuery({ queryKey: chatsKey(projectId), queryFn: () => window.api.listChats(projectId) })
+// With null, the chats of every project.
+export function useChats(projectId: number | null): UseQueryResult<ChatSummary[]> {
+  return useQuery({
+    queryKey: [...chatsKey, projectId],
+    queryFn: () => window.api.listChats(projectId)
+  })
 }
 
 export function useMessages(chatId: number | null): UseQueryResult<ChatMessage[]> {
@@ -67,9 +72,9 @@ export function useSendMessage(): SendMessage {
       return result.chatId
     },
     // Awaited, so the message stays pending until the saved copy is ready to show.
-    onSuccess: (chatId, { projectId }) =>
+    onSuccess: (chatId) =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: chatsKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: chatsKey }),
         queryClient.fetchQuery({
           queryKey: messagesKey(chatId),
           queryFn: () => window.api.listMessages(chatId),
@@ -77,7 +82,6 @@ export function useSendMessage(): SendMessage {
         })
       ]),
     // Claude can change tasks from any chat, even when it then fails to reply.
-    onSettled: (_chatId, _error, { projectId }) =>
-      queryClient.invalidateQueries({ queryKey: tasksKey(projectId) })
+    onSettled: () => queryClient.invalidateQueries({ queryKey: tasksKey })
   })
 }

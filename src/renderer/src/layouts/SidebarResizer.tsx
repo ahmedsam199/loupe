@@ -1,4 +1,4 @@
-import { MAX_WIDTH, MIN_WIDTH } from '../hooks/use-sidebar-width'
+import { MAX_WIDTH, MIN_WIDTH } from './use-sidebar-width'
 
 const KEY_STEP = 16
 

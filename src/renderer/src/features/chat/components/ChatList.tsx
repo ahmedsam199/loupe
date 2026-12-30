@@ -1,49 +1,51 @@
+import { useLocation, useNavigate } from 'react-router'
+import {
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem
+} from '@renderer/components/ui/sidebar'
 import { formatAge } from '@renderer/lib/format-age'
+import { paths } from '@renderer/lib/paths'
 import { useChats } from '../hooks/use-chats'
-import { splitImages } from '../lib/image-references'
-import { SidebarItem } from './SidebarItem'
+import { getChatTitle } from '../lib/chat-title'
 
-function getTitle(message: string): string {
-  return splitImages(message).text || 'Image'
-}
-
-interface ChatListProps {
-  projectId: number
-  // The open chat, or null when none in this project is open.
-  chatId: number | null
-  onSelect: (chatId: number) => void
-}
-
-export function ChatList({ projectId, chatId, onSelect }: ChatListProps): React.JSX.Element {
+// A project's chats in the sidebar.
+export function ChatList({ projectId }: { projectId: number }): React.JSX.Element {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const chats = useChats(projectId)
 
   return (
-    <div className="mt-0.5 mb-2 flex flex-col gap-0.5">
-      {chats.data?.map((chat) => (
-        <SidebarItem
-          key={chat.id}
-          title={getTitle(chat.title)}
-          aria-current={chat.id === chatId}
-          onClick={() => onSelect(chat.id)}
-          className="h-7 pl-8"
-        >
-          <span className="min-w-0 flex-1 overflow-hidden mask-r-from-85% whitespace-nowrap">
-            {getTitle(chat.title)}
-          </span>
-          <time
-            dateTime={chat.createdAt.toISOString()}
-            className="shrink-0 text-[0.6875rem] text-muted-foreground tabular-nums"
-          >
-            {formatAge(chat.createdAt)}
-          </time>
-        </SidebarItem>
-      ))}
+    <SidebarMenuSub className="mr-0 pr-0">
+      {chats.data?.map((chat) => {
+        const path = paths.chat(projectId, chat.id)
+        const title = getChatTitle(chat.title)
+        return (
+          <SidebarMenuSubItem key={chat.id}>
+            <SidebarMenuSubButton asChild size="sm" isActive={pathname === path}>
+              <button
+                type="button"
+                title={title}
+                aria-current={pathname === path}
+                onClick={() => void navigate(path)}
+                className="w-full text-left"
+              >
+                <span className="min-w-0 flex-1 truncate">{title}</span>
+                <time
+                  dateTime={chat.createdAt.toISOString()}
+                  className="shrink-0 text-muted-foreground tabular-nums"
+                >
+                  {formatAge(chat.createdAt)}
+                </time>
+              </button>
+            </SidebarMenuSubButton>
+          </SidebarMenuSubItem>
+        )
+      })}
       {chats.data?.length === 0 && (
-        <p className="py-1 pr-2 pl-8 text-xs text-muted-foreground">No chats yet</p>
+        <li className="px-2 py-1 text-xs text-muted-foreground">No chats yet</li>
       )}
-      {chats.error && (
-        <p className="py-1 pr-2 pl-8 text-xs text-destructive">{chats.error.message}</p>
-      )}
-    </div>
+      {chats.error && <li className="px-2 py-1 text-xs text-destructive">{chats.error.message}</li>}
+    </SidebarMenuSub>
   )
 }

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { tasksKey } from '@renderer/features/task/hooks/use-tasks'
 import type { ChatMessage, ChatSummary, ProgressItem } from '../../../../../preload/index.d'
+import type { MessageOptions } from '../../../../../shared/message-options'
 
 interface NewMessage {
   projectId: number
@@ -15,6 +16,7 @@ interface NewMessage {
   // The task the chat is about, or null for an ordinary chat.
   taskId: number | null
   text: string
+  options: MessageOptions
 }
 
 // Also covers the lists of single projects.
@@ -58,13 +60,13 @@ export function useSendMessage(): SendMessage {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ projectId, chatId, taskId, text }: NewMessage) => {
+    mutationFn: async ({ projectId, chatId, taskId, text, options }: NewMessage) => {
       queryClient.setQueryData<ProgressItem[]>(progressKey, [])
       const stopListening = window.api.onProgress((items) =>
         queryClient.setQueryData<ProgressItem[]>(progressKey, items)
       )
       const result = await window.api
-        .sendMessage(projectId, chatId, text, taskId)
+        .sendMessage(projectId, chatId, text, taskId, options)
         .finally(stopListening)
       if (!result.ok) {
         throw result.stopped ? new StoppedError(result.error) : new Error(result.error)

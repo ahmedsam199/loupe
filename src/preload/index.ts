@@ -17,8 +17,8 @@ const api: Api = {
     return ipcRenderer.invoke('images:add', projectId, image)
   },
   readImage: (projectId, path) => ipcRenderer.invoke('images:read', projectId, path),
-  sendMessage: (projectId, chatId, text, taskId) =>
-    ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId),
+  sendMessage: (projectId, chatId, text, taskId, options) =>
+    ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId, options),
   onProgress: (listener) => {
     const handler = (_: IpcRendererEvent, items: ProgressItem[]): void => listener(items)
     ipcRenderer.on('chats:progress', handler)

@@ -1,4 +1,5 @@
 import { ElectronAPI } from '@electron-toolkit/preload'
+import type { MessageOptions } from '../shared/message-options'
 
 export interface Project {
   id: number
@@ -43,9 +44,11 @@ export interface Approval {
   projectName: string
 }
 
-// Something Claude wrote, or a tool it used, while working on an answer.
+// Something Claude wrote or thought, or a tool it used, while working on an answer.
 export type ProgressItem =
   | { kind: 'text'; text: string }
+  // A summary, only when the message asked to show it.
+  | { kind: 'thinking'; text: string }
   | {
       kind: 'step'
       id: string
@@ -81,7 +84,8 @@ export interface Api {
     projectId: number,
     chatId: number | null,
     text: string,
-    taskId: number | null
+    taskId: number | null,
+    options: MessageOptions
   ) => Promise<SendResult>
   // Reports everything Claude has done so far for the message being sent, oldest first.
   // Returns a function that stops listening.

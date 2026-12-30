@@ -64,6 +64,10 @@ function describeTool(
       }
     case 'run_script':
       return { label: 'Run script', detail: get('name') }
+    case 'run_command': {
+      const args = Array.isArray(input.args) ? input.args : []
+      return { label: 'Run command', detail: [get('program'), ...args].join(' ') }
+    }
     case 'read_script':
       return { label: 'Read output of script', detail: get('id') }
     case 'stop_script':

@@ -139,9 +139,6 @@ app.whenReady().then(() => {
     answerApproval(event.sender, id, allowed)
   )
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
-
   createWindow()
 
   app.on('activate', function () {

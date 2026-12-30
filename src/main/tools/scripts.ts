@@ -18,6 +18,11 @@ interface Command {
   cwd: string
   // Such as npm run test.
   line: string
+  // Windows would otherwise start a git.cmd in the folder instead of the real git.
+  ignoreProgramsInFolder?: boolean
+}
+
+interface PackageScript extends Command {
   // What the script does, from package.json.
   script: string
 }
@@ -96,7 +101,7 @@ export class ScriptRunner {
   constructor(private readonly directory: string) {}
 
   // Checks that a script may be run, without running it.
-  prepare(name: string, folder: string): Command {
+  prepare(name: string, folder: string): PackageScript {
     const cwd = resolveInside(this.directory, folder)
     const scripts = readScripts(cwd)
     const allowed = Object.keys(scripts).filter(
@@ -112,7 +117,7 @@ export class ScriptRunner {
     return { cwd, line: `${manager} run ${name}`, script: scripts[name] }
   }
 
-  start({ cwd, line }: Command): number {
+  start({ cwd, line, ignoreProgramsInFolder }: Command): number {
     if (this.closed) throw new Error('This chat has already finished.')
     if ([...this.scripts.values()].filter(({ result }) => result === null).length >= MAX_RUNNING) {
       throw new Error(`${MAX_RUNNING} scripts are already running. Stop one first.`)
@@ -120,7 +125,10 @@ export class ScriptRunner {
 
     const child = spawn(line, {
       cwd,
-      env: scriptEnvironment(),
+      env: {
+        ...scriptEnvironment(),
+        ...(ignoreProgramsInFolder && { NoDefaultCurrentDirectoryInExePath: '1' })
+      },
       shell: true, // npm and the others are .cmd files on Windows
       detached: process.platform !== 'win32', // its own group, so stop reaches its children
       windowsHide: true,
@@ -187,7 +195,7 @@ export function registerScriptTools(
   runner: ScriptRunner,
   requireApproval: RequireApproval
 ): void {
-  const id = z.number().int().describe('The number run_script returned')
+  const id = z.number().int().describe('The number run_script or run_command returned')
   // Claude Code gives up on a tool call that takes much longer.
   const waitSeconds = z.number().min(0).max(45)
   const reply = (text: string): { content: { type: 'text'; text: string }[] } => ({
@@ -218,14 +226,14 @@ export function registerScriptTools(
   server.registerTool(
     'read_script',
     {
-      description: 'Read the latest output of a script, waiting for it to end if asked.',
+      description: 'Read the latest output of a script or command, waiting for it to end if asked.',
       inputSchema: z.object({ id, waitSeconds: waitSeconds.default(0) })
     },
     async ({ id, waitSeconds }) => reply(await runner.read(id, waitSeconds))
   )
   server.registerTool(
     'stop_script',
-    { description: 'Stop a running script.', inputSchema: z.object({ id }) },
+    { description: 'Stop a running script or command.', inputSchema: z.object({ id }) },
     async ({ id }) => reply(await runner.stop(id))
   )
 }

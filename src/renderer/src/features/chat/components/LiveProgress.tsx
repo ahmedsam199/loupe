@@ -58,7 +58,6 @@ function StepList({ steps }: { steps: ProgressStep[] }): React.JSX.Element {
 
 function Steps({ steps }: { steps: ProgressStep[] }): React.JSX.Element {
   const older = steps.slice(0, -RECENT_STEPS)
-  console.log(steps)
 
   return (
     <div className="flex max-w-[85%] flex-col gap-1 text-xs text-muted-foreground">

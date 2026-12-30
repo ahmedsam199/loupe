@@ -41,6 +41,18 @@ export interface Approval {
   projectName: string
 }
 
+// Something Claude wrote, or a tool it used, while working on an answer.
+export type ProgressItem =
+  | { kind: 'text'; text: string }
+  | {
+      kind: 'step'
+      id: string
+      label: string
+      // Such as a file or search pattern; can be empty.
+      detail: string
+      status: 'running' | 'done' | 'failed'
+    }
+
 export type SendResult =
   { ok: true; chatId: number } | { ok: false; error: string; stopped: boolean }
 
@@ -69,6 +81,9 @@ export interface Api {
     text: string,
     taskId: number | null
   ) => Promise<SendResult>
+  // Reports everything Claude has done so far for the message being sent, oldest first.
+  // Returns a function that stops listening.
+  onProgress: (listener: (items: ProgressItem[]) => void) => () => void
   // Stops the message being sent, if there is one. Its sendMessage then resolves as stopped.
   stopMessage: () => Promise<void>
   // What Claude is waiting for the user to allow, oldest first.

@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, isNull, min } from 'drizzle-orm'
-import type { ChatMessage, ChatSummary } from '../preload/index.d'
+import type { ChatMessage, ChatSummary, ProgressItem } from '../preload/index.d'
 import { askClaude } from './claude'
 import { db } from './db'
 import { chats, messages, projects } from './db/schema'
@@ -57,7 +57,8 @@ export async function sendMessage(
   text: string,
   taskId: number | null,
   signal: AbortSignal,
-  askUser: AskUser
+  askUser: AskUser,
+  onProgress: (items: ProgressItem[]) => void
 ): Promise<number> {
   const project = db.select().from(projects).where(eq(projects.id, projectId)).get()
   if (!project) throw new Error('This project no longer exists.')
@@ -78,6 +79,7 @@ export async function sendMessage(
     images,
     projectTools,
     signal,
+    onProgress,
     chat?.sessionId ?? undefined
   ).finally(projectTools.close)
 

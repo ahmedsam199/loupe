@@ -1,6 +1,7 @@
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
 import type { ProgressItem } from '../preload/index.d'
+import { isEffort, isModel, type MessageOptions } from '../shared/message-options'
 import { ProgressTracker, type ClaudeEvent } from './progress'
 import type { ProjectTools } from './tools'
 
@@ -69,12 +70,16 @@ export async function askClaude(
   directory: string,
   imagesDirectory: string,
   projectTools: ProjectTools,
+  { model, effort, showThinking }: MessageOptions,
   signal: AbortSignal,
   onProgress: (items: ProgressItem[]) => void,
   sessionId?: string
 ): Promise<ClaudeAnswer> {
   if (sessionId !== undefined && !SESSION_ID.test(sessionId)) {
     throw new Error('Invalid Claude session ID.')
+  }
+  if (!isModel(model) || !isEffort(effort)) {
+    throw new Error('Unknown model or reasoning effort.')
   }
   if (!existsSync(directory)) {
     throw new Error(`The project folder no longer exists: ${directory}`)
@@ -110,6 +115,11 @@ export async function askClaude(
         '--mcp-config',
         projectTools.mcpConfig,
         '--strict-mcp-config', // no MCP servers besides ours; --safe-mode would block ours too
+        '--model',
+        model,
+        '--effort',
+        effort,
+        ...(showThinking ? ['--settings', JSON.stringify({ showThinkingSummaries: true })] : []),
         // Continue in a copy, so Claude forgets a message that was stopped or failed.
         ...(sessionId ? ['--resume', sessionId, '--fork-session'] : [])
       ],

@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, isNull, min } from 'drizzle-orm'
 import type { ChatMessage, ChatSummary, ProgressItem } from '../preload/index.d'
+import type { MessageOptions } from '../shared/message-options'
 import { askClaude } from './claude'
 import { db } from './db'
 import { chats, messages, projects } from './db/schema'
@@ -65,6 +66,7 @@ export async function sendMessage(
   chatId: number | null,
   text: string,
   taskId: number | null,
+  options: MessageOptions,
   signal: AbortSignal,
   askUser: AskUser,
   onProgress: (items: ProgressItem[]) => void
@@ -87,6 +89,7 @@ export async function sendMessage(
     project.projectDirectory,
     images,
     projectTools,
+    options,
     signal,
     onProgress,
     chat?.sessionId ?? undefined

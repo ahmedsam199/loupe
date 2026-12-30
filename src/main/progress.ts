@@ -12,7 +12,7 @@ export interface ClaudeEvent {
   event?: {
     type: string
     content_block?: { type: string }
-    delta?: { type: string; text?: string }
+    delta?: { type: string; text?: string; thinking?: string }
   }
   message?: { content?: string | ContentBlock[] }
 }
@@ -82,7 +82,7 @@ function describeTool(
 }
 
 // Turns Claude Code's events into what the chat shows while the user waits: the text Claude
-// writes and the tools it uses, in order.
+// writes, what it thinks and the tools it uses, in order.
 export class ProgressTracker {
   private items: ProgressItem[] = []
   private timer: NodeJS.Timeout | undefined
@@ -95,12 +95,15 @@ export class ProgressTracker {
 
   handle({ type, event, message }: ClaudeEvent): void {
     if (type === 'stream_event') {
-      if (event?.type === 'content_block_start' && event.content_block?.type === 'text') {
-        this.items.push({ kind: 'text', text: '' })
-      } else if (event?.type === 'content_block_delta' && event.delta?.type === 'text_delta') {
+      const block = event?.content_block?.type
+      if (event?.type === 'content_block_start' && (block === 'text' || block === 'thinking')) {
+        this.items.push({ kind: block, text: '' })
+      } else if (event?.type === 'content_block_delta') {
+        // Thinking has no text unless its summary was asked for.
+        const added = event.delta?.text ?? event.delta?.thinking
         const last = this.items.at(-1)
-        if (last?.kind !== 'text') return
-        last.text += event.delta.text ?? ''
+        if (!added || !last || last.kind === 'step') return
+        last.text += added
         this.update()
       }
       return

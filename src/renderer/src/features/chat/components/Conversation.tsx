@@ -11,10 +11,12 @@ import {
   InputGroupTextarea
 } from '@renderer/components/ui/input-group'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
+import { useMessageOptions } from '../hooks/use-message-options'
 import { joinImages, splitImages } from '../lib/image-references'
 import { ChatImage } from './ChatImage'
 import { LiveProgress } from './LiveProgress'
 import { Markdown } from './Markdown'
+import { MessageOptionsPicker } from './MessageOptionsPicker'
 import { UserMessage } from './UserMessage'
 import { Welcome } from './Welcome'
 
@@ -69,6 +71,8 @@ export function Conversation({
   const images = draftImages.filter((image) => image.projectId === projectId)
   const error = messages.error ?? (sendingHere ? send.error : null)
 
+  const [options, changeOptions] = useMessageOptions()
+
   const input = useRef<HTMLTextAreaElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -87,7 +91,7 @@ export function Conversation({
     setDraftImages((current) => current.filter((image) => !images.includes(image)))
     setImageError(null)
     send.mutate(
-      { projectId, chatId, taskId, text },
+      { projectId, chatId, taskId, text, options },
       {
         onSuccess: onSaved,
         onError: () => {
@@ -232,16 +236,16 @@ export function Conversation({
             onPaste={handlePaste}
             className="max-h-60 text-sm"
           />
-          <InputGroupAddon align="block-end">
+          <InputGroupAddon align="block-end" className="flex-wrap gap-1">
             <InputGroupButton
               size="icon-sm"
               title="Add images"
               aria-label="Add images"
               onClick={() => filePicker.current?.click()}
-              className="mr-auto"
             >
               <Plus />
             </InputGroupButton>
+            <MessageOptionsPicker options={options} onChange={changeOptions} />
             {isWaiting ? (
               <InputGroupButton
                 variant="default"

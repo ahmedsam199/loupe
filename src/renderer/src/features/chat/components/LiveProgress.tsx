@@ -13,7 +13,8 @@ import { useProgress } from '../hooks/use-chats'
 import { Markdown } from './Markdown'
 
 type ProgressStep = Extract<ProgressItem, { kind: 'step' }>
-type Section = { kind: 'text'; text: string } | { kind: 'steps'; steps: ProgressStep[] }
+type Section =
+  { kind: 'text' | 'thinking'; text: string } | { kind: 'steps'; steps: ProgressStep[] }
 
 // Older steps are folded away, since checking a project can take hundreds.
 const RECENT_STEPS = 5
@@ -29,7 +30,7 @@ function toSections(items: ProgressItem[]): Section[] {
   const sections: Section[] = []
   for (const item of items) {
     const last = sections.at(-1)
-    if (item.kind === 'text') {
+    if (item.kind !== 'step') {
       if (item.text.trim()) sections.push(item)
     } else if (last?.kind === 'steps') last.steps.push(item)
     else sections.push({ kind: 'steps', steps: [item] })
@@ -79,6 +80,23 @@ function Steps({ steps }: { steps: ProgressStep[] }): React.JSX.Element {
   )
 }
 
+// Open, since the user asked to see it.
+function Thinking({ text }: { text: string }): React.JSX.Element {
+  return (
+    <Collapsible defaultOpen className="max-w-[85%] text-xs text-muted-foreground">
+      <CollapsibleTrigger asChild>
+        <Button variant="ghost" size="xs" className="group -ml-2">
+          <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
+          Thinking
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-l-2 pl-3 wrap-anywhere whitespace-pre-wrap">
+        {text.trim()}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
 function ElapsedTime({ since }: { since: number }): React.JSX.Element {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -108,15 +126,15 @@ export function LiveProgress({ projectId, startedAt }: LiveProgressProps): React
   return (
     // Not announced, because a screen reader would start over with every new piece of text.
     <div aria-live="off" className="flex flex-col gap-3">
-      {sections.map((section, index) =>
-        section.kind === 'text' ? (
+      {sections.map((section, index) => {
+        if (section.kind === 'steps') return <Steps key={index} steps={section.steps} />
+        if (section.kind === 'thinking') return <Thinking key={index} text={section.text} />
+        return (
           <div key={index} className="max-w-[85%] self-start py-1 text-sm wrap-anywhere">
             <Markdown projectId={projectId} text={section.text} />
           </div>
-        ) : (
-          <Steps key={index} steps={section.steps} />
         )
-      )}
+      })}
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Flame className="size-4 origin-bottom fill-primary/30 text-primary motion-safe:animate-flicker" />
         {needsAnswer ? 'Waiting for you to allow or deny…' : 'Claude is working…'}

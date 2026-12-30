@@ -7,6 +7,7 @@ import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
 import type { NewImage } from '../preload/index.d'
+import type { MessageOptions } from '../shared/message-options'
 import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
 import { listTasks } from './tasks'
@@ -94,7 +95,8 @@ app.whenReady().then(() => {
       projectId: number,
       chatId: number | null,
       text: string,
-      taskId: number | null
+      taskId: number | null,
+      options: MessageOptions
     ) => {
       const window = event.sender
       const { id } = window
@@ -112,6 +114,7 @@ app.whenReady().then(() => {
             chatId,
             text,
             taskId,
+            options,
             controller.signal,
             (request, signal) => askUser(window, request, signal),
             (items) => {

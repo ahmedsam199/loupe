@@ -1,6 +1,6 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { Api, NewImage } from './index.d'
+import type { Api, NewImage, ProgressItem } from './index.d'
 
 // Custom APIs for renderer
 const api: Api = {
@@ -19,6 +19,11 @@ const api: Api = {
   readImage: (projectId, path) => ipcRenderer.invoke('images:read', projectId, path),
   sendMessage: (projectId, chatId, text, taskId) =>
     ipcRenderer.invoke('chats:send', projectId, chatId, text, taskId),
+  onProgress: (listener) => {
+    const handler = (_: IpcRendererEvent, items: ProgressItem[]): void => listener(items)
+    ipcRenderer.on('chats:progress', handler)
+    return () => ipcRenderer.off('chats:progress', handler)
+  },
   stopMessage: () => ipcRenderer.invoke('chats:stop'),
   listApprovals: () => ipcRenderer.invoke('approvals:list'),
   answerApproval: (id, allowed) => ipcRenderer.invoke('approvals:answer', id, allowed),

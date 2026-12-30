@@ -59,7 +59,8 @@ function createComponents(projectId: number): Components {
     pre: ({ children }) => {
       if (isValidElement<{ className?: string; children?: React.ReactNode }>(children)) {
         const { className, children: code } = children.props
-        if (className === 'language-svg' && typeof code === 'string') {
+        // Until Claude has finished writing a drawing, its code is shown.
+        if (className === 'language-svg' && typeof code === 'string' && code.includes('</svg>')) {
           return <Drawing key={code} svg={code} code={children} />
         }
       }

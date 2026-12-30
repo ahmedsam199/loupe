@@ -113,7 +113,10 @@ app.whenReady().then(() => {
             text,
             taskId,
             controller.signal,
-            (request, signal) => askUser(window, request, signal)
+            (request, signal) => askUser(window, request, signal),
+            (items) => {
+              if (!window.isDestroyed()) window.send('chats:progress', items)
+            }
           )
         }
       } catch (error) {

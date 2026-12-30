@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import { Flame, Plus, Send, Square, X } from 'lucide-react'
+import { Plus, Send, Square, X } from 'lucide-react'
 import { cn } from 'cn'
 import { Button } from '@renderer/components/ui/button'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
 import { joinImages, splitImages } from '../lib/image-references'
 import { ChatImage } from './ChatImage'
+import { LiveProgress } from './LiveProgress'
 import { Markdown } from './Markdown'
 import { UserMessage } from './UserMessage'
 import { Welcome } from './Welcome'
@@ -172,10 +173,7 @@ export function Conversation({
           {isWaiting && (
             <>
               <UserMessage projectId={projectId} message={send.variables.text} />
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Flame className="size-4 origin-bottom fill-primary/30 text-primary motion-safe:animate-flicker" />
-                Waiting for Claude…
-              </p>
+              <LiveProgress projectId={projectId} startedAt={send.submittedAt} />
             </>
           )}
           {error && (

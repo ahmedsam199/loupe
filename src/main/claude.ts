@@ -1,5 +1,7 @@
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
+import type { ProgressItem } from '../preload/index.d'
+import { ProgressTracker, type ClaudeEvent } from './progress'
 import type { ProjectTools } from './tools'
 
 // Checking a whole project and recording what it finds takes a while. Time spent waiting for
@@ -12,6 +14,19 @@ export interface ClaudeAnswer {
   sessionId: string
 }
 
+// The last line Claude Code prints.
+interface ResultEvent extends ClaudeEvent {
+  type: 'result'
+  is_error: boolean
+  result?: string
+  errors?: string[]
+  session_id: string
+}
+
+function isResult(event: ClaudeEvent): event is ResultEvent {
+  return event.type === 'result'
+}
+
 // Thrown when the user stops Claude.
 export class StoppedError extends Error {
   constructor() {
@@ -22,13 +37,15 @@ export class StoppedError extends Error {
 // Sends one prompt through the locally installed Claude Code CLI, using its own login.
 // Pass the sessionId from the previous answer to continue that conversation. Sessions are
 // stored per folder, so it must be used with the same directory. Claude can also read files in
-// imagesDirectory. Aborting the signal stops Claude.
+// imagesDirectory. onProgress gets everything Claude has done so far, each time
+// that changes. Aborting the signal stops Claude.
 export async function askClaude(
   prompt: string,
   directory: string,
   imagesDirectory: string,
   projectTools: ProjectTools,
   signal: AbortSignal,
+  onProgress: (items: ProgressItem[]) => void,
   sessionId?: string
 ): Promise<ClaudeAnswer> {
   if (sessionId !== undefined && !SESSION_ID.test(sessionId)) {
@@ -74,7 +91,9 @@ Images:
       [
         '-p',
         '--output-format',
-        'json',
+        'stream-json', // one event per line, as they happen
+        '--verbose', // required by stream-json
+        '--include-partial-messages', // text as it is written
         '--tools',
         TOOLS, // the only built-in tools Claude has
         '--allowedTools',
@@ -106,33 +125,52 @@ Images:
       child.kill()
     }, 1000)
 
-    let stdout = ''
+    const progress = new ProgressTracker(directory, onProgress)
+    let reply: ResultEvent | undefined
+    let unfinishedLine = ''
+    let otherOutput = ''
+
+    function handleLine(line: string): void {
+      if (!line.trim()) return
+      let event: ClaudeEvent
+      try {
+        event = JSON.parse(line) as ClaudeEvent
+      } catch {
+        otherOutput += `${line}\n`
+        return
+      }
+      if (isResult(event)) reply = event
+      else progress.handle(event)
+    }
+
     let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk) => (stdout += chunk))
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      const lines = (unfinishedLine + chunk).split('\n')
+      unfinishedLine = lines.pop() ?? ''
+      lines.forEach(handleLine)
+    })
     child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
     child.on('error', (error: NodeJS.ErrnoException) => {
       clearInterval(timer)
+      progress.close()
       if (error.name === 'AbortError') return reject(new StoppedError())
       reject(error.code === 'ENOENT' ? new Error('Claude Code was not found on your PATH.') : error)
     })
 
     child.on('close', (code) => {
       clearInterval(timer)
+      handleLine(unfinishedLine)
+      progress.close()
       if (timedOut) return reject(new Error('Claude took too long to reply.'))
-      try {
-        const reply = JSON.parse(stdout) as {
-          is_error: boolean
-          result?: string
-          session_id: string
-        }
-        if (!reply.is_error && reply.result !== undefined) {
-          return resolve({ text: reply.result, sessionId: reply.session_id })
-        }
-        reject(new Error(reply.result || 'Claude returned an error.'))
-      } catch {
-        reject(new Error(stderr.trim() || stdout.trim() || `Claude exited with code ${code}.`))
+      if (!reply) {
+        const reason = stderr.trim() || otherOutput.trim() || `Claude exited with code ${code}.`
+        return reject(new Error(reason))
       }
+      if (!reply.is_error && reply.result !== undefined) {
+        return resolve({ text: reply.result, sessionId: reply.session_id })
+      }
+      reject(new Error(reply.result || reply.errors?.join('\n') || 'Claude returned an error.'))
     })
 
     // The prompt goes through stdin so it is never parsed as a command-line flag.

@@ -5,6 +5,7 @@ import type { AddressInfo } from 'net'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { ApprovalRequest } from '../approvals'
+import { registerCommandTool } from './commands'
 import { registerGitTool } from './git'
 import { registerHttpTools } from './http'
 import { registerScriptTools, ScriptRunner } from './scripts'
@@ -13,12 +14,13 @@ import { registerTaskTools } from './tasks'
 const SERVER_NAME = 'promethys'
 const TOKEN_VARIABLE = 'PROMETHYS_MCP_TOKEN'
 
-const INSTRUCTIONS = `These tools manage this project's task list, which records findings such as bugs and risks. They also read its git history, run its package.json scripts and test APIs on this computer.
+const INSTRUCTIONS = `These tools manage this project's task list, which records findings such as bugs and risks. They also read its git history, run its package.json scripts and safe commands, and test APIs on this computer.
 - Before reporting or creating findings, call list_tasks. Don't create a task that is already listed, and don't report again what was resolved as by_design or cancelled.
 - When you check the project, create one task per finding, and resolve open tasks that you confirmed in the code are now fixed.
 - Resolve a task as by_design only when the user says so or the project's own code or docs say it is intentional.
 - Resolve a task as cancelled only when the user says so or you confirmed in the code that it was a false alarm or no longer applies.
-- The user is asked to allow each run_script, http_request and load_test call, so make only the calls you need.
+- The user is asked to allow each run_script, run_command, http_request and load_test call, so make only the calls you need.
+- Use run_script for package.json scripts and run_command for what they don't cover, such as one test file. If run_command refuses a command, don't look for another way to do the same thing: tell the user the command, so they can run it.
 - To stress test an API, start the project with run_script unless it is already running, check the endpoint with http_request, then use load_test.`
 
 const TOOL_NAMES = [
@@ -27,6 +29,7 @@ const TOOL_NAMES = [
   'resolve_task',
   'git',
   'run_script',
+  'run_command',
   'read_script',
   'stop_script',
   'http_request',
@@ -72,6 +75,7 @@ function createProjectServer(
   registerTaskTools(server, project.id)
   registerGitTool(server, project.projectDirectory)
   registerScriptTools(server, runner, requireApproval)
+  registerCommandTool(server, project.projectDirectory, runner, requireApproval)
   registerHttpTools(server, requireApproval)
   return server
 }

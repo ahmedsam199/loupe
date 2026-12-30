@@ -91,7 +91,6 @@ export async function sendMessage(
     onProgress,
     chat?.sessionId ?? undefined
   ).finally(projectTools.close)
-  console.log(answer)
 
   return db.transaction((tx) => {
     let id = chat?.id

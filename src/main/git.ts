@@ -1,4 +1,5 @@
 import { execFile } from 'child_process'
+import type { GitResult } from '../preload/index.d'
 
 export function runGit(directory: string, args: string[], timeout = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -20,4 +21,14 @@ export function runGit(directory: string, args: string[], timeout = 30_000): Pro
       }
     )
   })
+}
+
+// Errors thrown to the page would arrive with Electron's own text around them.
+export async function toGitResult(action: Promise<void>): Promise<GitResult> {
+  try {
+    await action
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
 }

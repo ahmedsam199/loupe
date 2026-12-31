@@ -5,9 +5,6 @@ import { isEffort, isModel, type MessageOptions } from '../shared/message-option
 import { ProgressTracker, type ClaudeEvent } from './progress'
 import type { ProjectTools } from './tools'
 
-// Checking a whole project and recording what it finds takes a while. Time spent waiting for
-// the user to allow something doesn't count.
-const TIMEOUT_MS = 600_000
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const TOOLS = 'Read,Grep,Glob' // read-only: open, search, find files
 const SYSTEM_PROMPT = `
@@ -25,7 +22,7 @@ Rules:
 - Read the code before you answer. Never guess. Say "unknown" if you are not sure.
 - You cannot edit files. Show fixes as code in your answer.
 - Use short, simple English.
-- The app asks the user to allow or deny every script, command, API call and load test. Call the tool directly instead of asking in your answer.
+- The app asks the user to allow or deny every script, command, API call, load test and website. Call the tool directly instead of asking in your answer.
 - Commands go through safety checks before the user is asked. If one is refused, do not work around it. Give the user the command to run instead.
 - If the user denies something, do not try it again or work around it. Say what you could not check.
 
@@ -126,15 +123,6 @@ export async function askClaude(
       { cwd: directory, env, windowsHide: true, signal }
     )
 
-    let workedMs = 0
-    let timedOut = false
-    const timer = setInterval(() => {
-      if (!projectTools.isWaitingForUser()) workedMs += 1000
-      if (workedMs < TIMEOUT_MS) return
-      timedOut = true
-      child.kill()
-    }, 1000)
-
     const progress = new ProgressTracker(directory, onProgress)
     let reply: ResultEvent | undefined
     let unfinishedLine = ''
@@ -162,17 +150,14 @@ export async function askClaude(
     child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
     child.on('error', (error: NodeJS.ErrnoException) => {
-      clearInterval(timer)
       progress.close()
       if (error.name === 'AbortError') return reject(new StoppedError())
       reject(error.code === 'ENOENT' ? new Error('Claude Code was not found on your PATH.') : error)
     })
 
     child.on('close', (code) => {
-      clearInterval(timer)
       handleLine(unfinishedLine)
       progress.close()
-      if (timedOut) return reject(new Error('Claude took too long to reply.'))
       if (!reply) {
         const reason = stderr.trim() || otherOutput.trim() || `Claude exited with code ${code}.`
         return reject(new Error(reason))

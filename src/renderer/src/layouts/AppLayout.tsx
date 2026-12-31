@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, Outlet, useLocation, useMatch, useNavigate } from 'react-router'
+import { cn } from 'cn'
 import { ErrorAlert } from '@renderer/components/ErrorAlert'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -11,6 +12,8 @@ import {
 } from '@renderer/components/ui/empty'
 import { SidebarProvider } from '@renderer/components/ui/sidebar'
 import { ApprovalPrompt } from '@renderer/features/approval/components/ApprovalPrompt'
+import { BrowserPanel } from '@renderer/features/browser/components/BrowserPanel'
+import { useBrowserPanels } from '@renderer/features/browser/hooks/use-browser'
 import { useSendMessage } from '@renderer/features/chat/hooks/use-chats'
 import { useCreateProject, useProjects } from '@renderer/features/project/hooks/use-projects'
 import type { TaskStatusValue } from '@renderer/features/task/components/TaskList'
@@ -27,6 +30,8 @@ export function AppLayout(): React.JSX.Element {
   const projects = useProjects()
   const createProject = useCreateProject()
   const send = useSendMessage()
+  const working = send.isPending ? send.variables : null
+  const browsers = useBrowserPanels()
   const [taskStatuses, setTaskStatuses] = useState<TaskStatusValue[]>(['open'])
   // Projects without an entry are expanded only while they are open.
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
@@ -85,18 +90,29 @@ export function AppLayout(): React.JSX.Element {
   // Views can count on the project in the address being there.
   if (projectId !== undefined && !matched) return <Navigate to="/" replace />
 
+  // Views of every project have no browser to show.
+  const isBrowserOpen = matched !== undefined && browsers.isOpen(project.id)
+  const toggleBrowser = (): void => browsers.toggle(project.id)
+
   return (
     <SidebarProvider className="h-svh">
       <AppSidebar
         projects={projects.data ?? []}
         project={project}
         error={error}
+        working={working}
         isCreatingProject={createProject.isPending}
         isExpanded={isExpanded}
         onToggle={(id) => setExpanded((current) => ({ ...current, [id]: !isExpanded(id) }))}
         onCreateProject={handleCreateProject}
       />
-      <div className="flex min-w-0 flex-1 flex-col *:min-h-0">
+      <div
+        className={cn(
+          'flex flex-1 flex-col *:min-h-0',
+          // Wide enough for the menus below the message box.
+          isBrowserOpen ? 'min-w-104' : 'min-w-0'
+        )}
+      >
         <ApprovalPrompt />
         <Outlet
           context={
@@ -105,11 +121,21 @@ export function AppLayout(): React.JSX.Element {
               project,
               send,
               taskStatuses,
-              setTaskStatuses
+              setTaskStatuses,
+              isBrowserOpen,
+              toggleBrowser
             } satisfies LayoutContext
           }
         />
       </div>
+      {isBrowserOpen && (
+        <BrowserPanel
+          key={project.id}
+          projectId={project.id}
+          isClaudeWorking={working?.projectId === project.id}
+          onClose={toggleBrowser}
+        />
+      )}
     </SidebarProvider>
   )
 }

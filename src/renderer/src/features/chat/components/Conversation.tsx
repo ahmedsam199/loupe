@@ -11,6 +11,7 @@ import {
   InputGroupTextarea
 } from '@renderer/components/ui/input-group'
 import { BranchPicker } from '@renderer/features/branch/components/BranchPicker'
+import { BrowserButton } from '@renderer/features/browser/components/BrowserButton'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
 import { useMessageOptions } from '../hooks/use-message-options'
 import { joinImages, splitImages } from '../lib/image-references'
@@ -276,11 +277,14 @@ export function Conversation({
             )}
           </InputGroupAddon>
         </InputGroup>
-        <BranchPicker
-          key={projectId}
-          projectId={projectId}
-          isClaudeWorking={send.isPending && send.variables.projectId === projectId}
-        />
+        <div className="flex min-w-0 items-center gap-1">
+          <BranchPicker
+            key={projectId}
+            projectId={projectId}
+            isClaudeWorking={send.isPending && send.variables.projectId === projectId}
+          />
+          <BrowserButton />
+        </div>
       </form>
     </main>
   )

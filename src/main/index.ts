@@ -4,14 +4,16 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { answerApproval, askUser, listApprovals } from './approvals'
 import { fetchBranches, listBranches, switchBranch } from './branches'
+import { getDevTools, openPage } from './browser'
+import { getPage, sendInput, watch } from './browser-panel'
 import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
-import type { Branch, NewImage, Resolution } from '../preload/index.d'
+import type { Branch, BrowserInput, NewImage, Resolution } from '../preload/index.d'
 import type { MessageOptions } from '../shared/message-options'
-import { toGitResult } from './git'
 import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
+import { toResult } from './result'
 import { listTasks, resolveTask } from './tasks'
 import { stopAllScripts } from './tools/scripts'
 
@@ -21,8 +23,8 @@ const sending = new Map<number, AbortController>()
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1280,
+    height: 800,
     show: false,
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
@@ -80,9 +82,19 @@ app.whenReady().then(() => {
     createProject(BrowserWindow.fromWebContents(event.sender)!)
   )
   ipcMain.handle('branches:list', (_, projectId: number) => listBranches(projectId))
-  ipcMain.handle('branches:fetch', (_, projectId: number) => toGitResult(fetchBranches(projectId)))
+  ipcMain.handle('branches:fetch', (_, projectId: number) => toResult(fetchBranches(projectId)))
   ipcMain.handle('branches:switch', (_, projectId: number, branch: Branch) =>
-    toGitResult(switchBranch(projectId, branch))
+    toResult(switchBranch(projectId, branch))
+  )
+  ipcMain.handle('browser:page', (_, projectId: number) => getPage(projectId))
+  ipcMain.handle('browser:open', (_, projectId: number, url: string) =>
+    toResult(openPage(projectId, url))
+  )
+  ipcMain.handle('browser:watch', async (_, projectId: number, isWatching: boolean) =>
+    watch(await getDevTools(projectId), isWatching)
+  )
+  ipcMain.handle('browser:input', async (_, projectId: number, input: BrowserInput) =>
+    sendInput(await getDevTools(projectId), input)
   )
   ipcMain.handle('tasks:list', (_, projectId: number | null) => listTasks(projectId))
   ipcMain.handle(

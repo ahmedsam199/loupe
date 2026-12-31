@@ -29,18 +29,22 @@ import {
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import { ChatList } from '@renderer/features/chat/components/ChatList'
+import type { NewMessage } from '@renderer/features/chat/hooks/use-chats'
+import { Spinner } from '@renderer/components/ui/spinner'
 import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import { paths } from '@renderer/lib/paths'
 import type { Project } from '../../../preload/index.d'
-import { SidebarResizer } from './SidebarResizer'
-import { useSidebarWidth } from './use-sidebar-width'
+import { Resizer } from './Resizer'
+import { useWidth } from './use-width'
 
 interface AppSidebarProps {
   projects: Project[]
   // The project in the address or, where there is none, the last one opened.
   project: Project
   error: Error | null
+  // The message Claude is answering, if any.
+  working: NewMessage | null
   isCreatingProject: boolean
   isExpanded: (projectId: number) => boolean
   onToggle: (projectId: number) => void
@@ -51,12 +55,13 @@ export function AppSidebar({
   projects,
   project,
   error,
+  working,
   isCreatingProject,
   isExpanded,
   onToggle,
   onCreateProject
 }: AppSidebarProps): React.JSX.Element {
-  const { width, setWidth, resetWidth } = useSidebarWidth()
+  const width = useWidth({ storageKey: 'sidebar-width', min: 200, max: 480, initial: 256 })
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const open = (path: string): void => void navigate(path)
@@ -78,7 +83,7 @@ export function AppSidebar({
       collapsible="none"
       role="navigation"
       aria-label="Projects and chats"
-      style={{ '--sidebar-width': `${width}px` } as React.CSSProperties}
+      style={{ '--sidebar-width': `${width.width}px` } as React.CSSProperties}
       className="relative max-w-1/2 shrink-0 border-r border-sidebar-border"
     >
       <SidebarHeader className="gap-3 pt-4">
@@ -120,6 +125,7 @@ export function AppSidebar({
             <SidebarMenu>
               {projects.map(({ id, name, projectDirectory }) => {
                 const expanded = isExpanded(id)
+                const workingHere = working?.projectId === id ? working : null
                 const FolderIcon = expanded ? FolderOpen : Folder
                 // These views have no row of their own, so their project is marked instead.
                 const isActive =
@@ -145,6 +151,10 @@ export function AppSidebar({
                               expanded && 'rotate-90'
                             )}
                           />
+                          {/* Otherwise its row below shows this. */}
+                          {workingHere && !expanded && (
+                            <Spinner aria-label="Claude is working" className="text-primary" />
+                          )}
                           <OpenTaskCount projectId={id} />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
@@ -155,7 +165,7 @@ export function AppSidebar({
                         onNewChat={() => open(paths.newChat(id))}
                       />
                       <CollapsibleContent>
-                        <ChatList projectId={id} />
+                        <ChatList projectId={id} working={workingHere} />
                       </CollapsibleContent>
                     </SidebarMenuItem>
                   </Collapsible>
@@ -165,7 +175,7 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarResizer width={width} onResize={setWidth} onReset={resetWidth} />
+      <Resizer label="Resize sidebar" edge="right" width={width} />
     </Sidebar>
   )
 }

@@ -20,7 +20,48 @@ export interface BranchList {
   branches: Branch[]
 }
 
-export type GitResult = { ok: true } | { ok: false; error: string }
+// Of something that has nothing to return.
+export type Result = { ok: true } | { ok: false; error: string }
+
+export interface BrowserPage {
+  url: string
+  // Why it could not be opened, or null when it was.
+  error: string | null
+}
+
+// Positions are in pixels of the page, which is always 1280 by 800.
+export type BrowserChange =
+  // Claude started to use the browser.
+  | { kind: 'started' }
+  | { kind: 'page'; page: BrowserPage }
+  // A JPEG as base64, only while the browser is being watched.
+  | { kind: 'picture'; data: string }
+  // Where Claude clicks or types.
+  | { kind: 'pointer'; x: number; y: number }
+
+// In the form Chromium's DevTools expect.
+export type BrowserInput =
+  | {
+      kind: 'mouse'
+      type: 'mouseMoved' | 'mousePressed' | 'mouseReleased' | 'mouseWheel'
+      x: number
+      y: number
+      button?: 'left' | 'none'
+      clickCount?: number
+      deltaX?: number
+      deltaY?: number
+    }
+  | {
+      kind: 'key'
+      type: 'keyDown' | 'keyUp'
+      key: string
+      code: string
+      windowsVirtualKeyCode: number
+      modifiers: number
+      // What the key types, if anything.
+      text?: string
+    }
+  | { kind: 'text'; text: string }
 
 export interface ChatSummary {
   id: number
@@ -93,9 +134,17 @@ export interface Api {
   // Remote branches are as of the last fetch. Resolves to null outside a git repository.
   listBranches: (projectId: number) => Promise<BranchList | null>
   // Updates what is known of every remote, without changing the project's files.
-  fetchBranches: (projectId: number) => Promise<GitResult>
+  fetchBranches: (projectId: number) => Promise<Result>
   // A remote branch gets a local one that follows it.
-  switchBranch: (projectId: number, branch: Branch) => Promise<GitResult>
+  switchBranch: (projectId: number, branch: Branch) => Promise<Result>
+  // The page the project's browser is on, or null before the first one.
+  getBrowserPage: (projectId: number) => Promise<BrowserPage | null>
+  openInBrowser: (projectId: number, url: string) => Promise<Result>
+  // Turns the pictures on or off. Needs a page to be open.
+  watchBrowser: (projectId: number, isWatching: boolean) => Promise<void>
+  sendBrowserInput: (projectId: number, input: BrowserInput) => Promise<void>
+  // Returns a function that stops listening.
+  onBrowserChanged: (listener: (projectId: number, change: BrowserChange) => void) => () => void
   // Open tasks first, then resolved ones, newest first in each. With null, of every project.
   listTasks: (projectId: number | null) => Promise<Task[]>
   // Closes an open task. The comment says why, and later checks by Claude read it.

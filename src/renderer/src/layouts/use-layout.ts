@@ -13,6 +13,9 @@ export interface LayoutContext {
   // The filters survive opening a task and coming back.
   taskStatuses: TaskStatusValue[]
   setTaskStatuses: (statuses: TaskStatusValue[]) => void
+  // Of the project above.
+  isBrowserOpen: boolean
+  toggleBrowser: () => void
 }
 
 export function useLayout(): LayoutContext {

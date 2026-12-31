@@ -3,7 +3,6 @@ import { existsSync, readFileSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
 import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
-import type { RequireApproval } from '.'
 import { keepEnd, resolveInside } from './paths'
 
 const MAX_OUTPUT = 20_000
@@ -20,11 +19,6 @@ interface Command {
   line: string
   // Windows would otherwise start a git.cmd in the folder instead of the real git.
   ignoreProgramsInFolder?: boolean
-}
-
-interface PackageScript extends Command {
-  // What the script does, from package.json.
-  script: string
 }
 
 interface Script {
@@ -101,10 +95,9 @@ export class ScriptRunner {
   constructor(private readonly directory: string) {}
 
   // Checks that a script may be run, without running it.
-  prepare(name: string, folder: string): PackageScript {
+  prepare(name: string, folder: string): Command {
     const cwd = resolveInside(this.directory, folder)
-    const scripts = readScripts(cwd)
-    const allowed = Object.keys(scripts).filter(
+    const allowed = Object.keys(readScripts(cwd)).filter(
       (script) => SAFE_SCRIPT.test(script) && !UNSAFE_VARIANT.test(script)
     )
     // Also makes the name safe to put on a command line.
@@ -114,7 +107,7 @@ export class ScriptRunner {
       )
     }
     const manager = packageManager(realpathSync(this.directory), cwd)
-    return { cwd, line: `${manager} run ${name}`, script: scripts[name] }
+    return { cwd, line: `${manager} run ${name}` }
   }
 
   start({ cwd, line, ignoreProgramsInFolder }: Command): number {
@@ -190,11 +183,7 @@ export class ScriptRunner {
   }
 }
 
-export function registerScriptTools(
-  server: McpServer,
-  runner: ScriptRunner,
-  requireApproval: RequireApproval
-): void {
+export function registerScriptTools(server: McpServer, runner: ScriptRunner): void {
   const id = z.number().int().describe('The number run_script or run_command returned')
   // Claude Code gives up on a tool call that takes much longer.
   const waitSeconds = z.number().min(0).max(45)
@@ -214,13 +203,8 @@ export function registerScriptTools(
       })
     },
     async ({ name, folder, waitSeconds }) => {
-      const command = runner.prepare(name, folder)
-      await requireApproval(
-        'run a script',
-        `${command.line}\n\nRuns: ${command.script}\nIn: ${command.cwd}`,
-        'This script can access the internet and change files.'
-      )
-      return reply(await runner.read(runner.start(command), waitSeconds))
+      const id = runner.start(runner.prepare(name, folder))
+      return reply(await runner.read(id, waitSeconds))
     }
   )
   server.registerTool(

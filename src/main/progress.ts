@@ -76,6 +76,18 @@ function describeTool(
       return { label: 'Request', detail: `${get('method') || 'GET'} ${get('url')}` }
     case 'load_test':
       return { label: 'Load test', detail: `${get('method') || 'GET'} ${get('url')}` }
+    case 'open_page':
+      return { label: 'Open page', detail: get('url') }
+    case 'read_page':
+      return { label: 'Read the page', detail: '' }
+    case 'take_screenshot':
+      return { label: 'Take a screenshot', detail: '' }
+    case 'click':
+      return { label: 'Click', detail: get('element') }
+    case 'type_text':
+      return { label: 'Type', detail: `"${get('text')}" in ${get('element')}` }
+    case 'select_option':
+      return { label: 'Choose', detail: `"${get('option')}" in ${get('element')}` }
     default:
       return { label: tool, detail: '' }
   }

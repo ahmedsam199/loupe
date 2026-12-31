@@ -1,6 +1,5 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
-import type { RequireApproval } from '.'
 import {
   clickElement,
   getPageUrl,
@@ -21,38 +20,15 @@ const target = {
   element: z.string().describe('What it is, shown to the user, such as Pay now button')
 }
 
-// Asks whether Claude may use the website an address belongs to.
-export type RequireSite = (url: string) => Promise<void>
-
-// Asks once per website. The answer, also a no, counts until Claude's reply ends.
-export function askOncePerSite(requireApproval: RequireApproval): RequireSite {
-  const answers = new Map<string, Promise<void>>()
-
-  return (url) => {
-    const { origin } = new URL(url)
-    const answer =
-      answers.get(origin) ??
-      requireApproval(
-        'use a website',
-        origin,
-        'Until this reply ends, Claude can see its pages, click and type. That can change its data.'
-      )
-    answers.set(origin, answer)
-    return answer
-  }
-}
-
 export function registerBrowserTools(
   server: McpServer,
   projectId: number,
-  requireSite: RequireSite
+  showPanel: () => void
 ): void {
   type Reply = { content: { type: 'text'; text: string }[] }
 
   async function describePage(): Promise<Reply> {
     const url = getPageUrl(projectId)
-    // Links and redirects can lead to another website on this computer.
-    await requireSite(url)
     const { title, text, errors } = await readPage(projectId)
     const page = `${title}\n${url}\n\n${keepStart(text, MAX_TEXT) || '(the page is empty)'}`
     const problems = errors.length > 0 ? `\n\nErrors and pop-ups:\n${errors.join('\n')}` : ''
@@ -61,7 +37,6 @@ export function registerBrowserTools(
 
   // Shows Claude what the action changed.
   async function act(action: () => Promise<void>): Promise<Reply> {
-    await requireSite(getPageUrl(projectId))
     await action()
     return describePage()
   }
@@ -82,7 +57,7 @@ export function registerBrowserTools(
       })
     },
     async ({ url }) => {
-      await requireSite(url)
+      showPanel()
       await openPage(projectId, url)
       return describePage()
     }
@@ -104,7 +79,6 @@ export function registerBrowserTools(
       inputSchema: z.object({})
     },
     async () => {
-      await requireSite(getPageUrl(projectId))
       const image = await takeScreenshot(projectId)
       return {
         content: [{ type: 'image', data: image.toString('base64'), mimeType: 'image/jpeg' }]

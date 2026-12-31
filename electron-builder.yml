@@ -1,5 +1,6 @@
+# Installers find the version to replace by this ID, so it stays the same when the name changes.
 appId: com.electron.app
-productName: promethys
+productName: Loupe
 directories:
   buildResources: build
 files:
@@ -13,7 +14,7 @@ files:
 asarUnpack:
   - resources/**
 win:
-  executableName: promethys
+  executableName: loupe
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: ${productName}

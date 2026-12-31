@@ -1,4 +1,4 @@
-# promethys
+# Loupe
 
 An Electron application with React and TypeScript
 

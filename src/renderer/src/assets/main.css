@@ -181,6 +181,16 @@
   );
 }
 
+/* A theme as a ball lit in its colour. */
+@utility bg-orb {
+  background-image: radial-gradient(
+    circle at 70% 25%,
+    var(--primary),
+    color-mix(in oklab, var(--primary) 25%, var(--background)) 55%,
+    var(--background)
+  );
+}
+
 /* Moves in a small circle without turning, like a magnifier held over something. */
 @keyframes inspect {
   from {

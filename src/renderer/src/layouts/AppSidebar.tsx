@@ -18,6 +18,7 @@ import {
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
@@ -31,6 +32,7 @@ import { ChatList } from '@renderer/features/chat/components/ChatList'
 import type { NewMessage } from '@renderer/features/chat/hooks/use-chats'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
+import { SettingsButton } from '@renderer/features/settings/components/SettingsButton'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import { paths } from '@renderer/lib/paths'
 import type { Project } from '../../../preload/index.d'
@@ -179,6 +181,9 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SettingsButton />
+      </SidebarFooter>
       <Resizer label="Resize sidebar" edge="right" width={width} />
     </Sidebar>
   )

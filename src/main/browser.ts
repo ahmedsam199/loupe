@@ -1,9 +1,10 @@
 import { setTimeout as wait } from 'timers/promises'
 import { BrowserWindow, session, WebContentsView, type Debugger } from 'electron'
+import { reportChanges, showPointer } from './browser-panel'
 import { toPageText } from './page-text'
+import { PAGE_SIZE } from '../shared/browser'
 import { isLocal } from './tools/http'
 
-const PAGE_SIZE = { width: 1280, height: 800 }
 const LOAD_TIMEOUT_MS = 30_000
 // For scripts that change the page, or go to another one, right after it has loaded or a click.
 const SETTLE_MS = 500
@@ -97,6 +98,7 @@ function createBrowser(projectId: number): Browser {
     if (isLocal(url)) view.webContents.loadURL(url).catch(() => {}) // the page shows the error
     return { action: 'deny' }
   })
+  reportChanges(projectId, view.webContents)
   return { view, devTools: connectDevTools(view), errors }
 }
 
@@ -110,6 +112,12 @@ function getOpenPage(projectId: number): Browser {
     )
   }
   return browser
+}
+
+export async function getDevTools(projectId: number): Promise<Debugger> {
+  const browser = browsers.get(projectId)
+  if (!browser) throw new Error('Open a page first.')
+  return browser.devTools
 }
 
 // Waits for what a click or a script started, such as going to another page.
@@ -181,14 +189,25 @@ export async function takeScreenshot(projectId: number): Promise<Buffer> {
 // The functions below take an element's number in the page's text. Chromium's own errors say
 // what is wrong with one, such as that it is gone.
 
-export async function clickElement(projectId: number, element: number): Promise<void> {
-  const browser = getOpenPage(projectId)
-  const devTools = await browser.devTools
+// Brings an element into view and returns its middle, which the panel points at.
+async function pointAt(
+  projectId: number,
+  devTools: Debugger,
+  element: number
+): Promise<{ x: number; y: number }> {
   await devTools.sendCommand('DOM.scrollIntoViewIfNeeded', { backendNodeId: element })
   const { quads } = await devTools.sendCommand('DOM.getContentQuads', { backendNodeId: element })
   // Opposite corners. Text over several lines has more than one box.
   const [left, top, , , right, bottom] = quads[0]
   const point = { x: (left + right) / 2, y: (top + bottom) / 2 }
+  showPointer(projectId, point)
+  return point
+}
+
+export async function clickElement(projectId: number, element: number): Promise<void> {
+  const browser = getOpenPage(projectId)
+  const devTools = await browser.devTools
+  const point = await pointAt(projectId, devTools, element)
   await devTools.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
   for (const type of ['mousePressed', 'mouseReleased']) {
     await devTools.sendCommand('Input.dispatchMouseEvent', {
@@ -210,6 +229,7 @@ export async function typeText(
 ): Promise<void> {
   const browser = getOpenPage(projectId)
   const devTools = await browser.devTools
+  await pointAt(projectId, devTools, element)
   await devTools.sendCommand('DOM.focus', { backendNodeId: element })
   await devTools.sendCommand('Input.dispatchKeyEvent', {
     type: 'keyDown',
@@ -248,6 +268,7 @@ export async function selectOption(
 ): Promise<void> {
   const browser = getOpenPage(projectId)
   const devTools = await browser.devTools
+  await pointAt(projectId, devTools, element)
   const { object } = await devTools.sendCommand('DOM.resolveNode', { backendNodeId: element })
   const { result } = await devTools.sendCommand('Runtime.callFunctionOn', {
     objectId: object.objectId,

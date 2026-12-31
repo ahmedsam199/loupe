@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { Api, NewImage, ProgressItem } from './index.d'
+import type { Api, BrowserChange, NewImage, ProgressItem } from './index.d'
 
 // Custom APIs for renderer
 const api: Api = {
@@ -9,6 +9,17 @@ const api: Api = {
   listBranches: (projectId) => ipcRenderer.invoke('branches:list', projectId),
   fetchBranches: (projectId) => ipcRenderer.invoke('branches:fetch', projectId),
   switchBranch: (projectId, branch) => ipcRenderer.invoke('branches:switch', projectId, branch),
+  getBrowserPage: (projectId) => ipcRenderer.invoke('browser:page', projectId),
+  openInBrowser: (projectId, url) => ipcRenderer.invoke('browser:open', projectId, url),
+  watchBrowser: (projectId, isWatching) =>
+    ipcRenderer.invoke('browser:watch', projectId, isWatching),
+  sendBrowserInput: (projectId, input) => ipcRenderer.invoke('browser:input', projectId, input),
+  onBrowserChanged: (listener) => {
+    const handler = (_: IpcRendererEvent, projectId: number, change: BrowserChange): void =>
+      listener(projectId, change)
+    ipcRenderer.on('browser:changed', handler)
+    return () => ipcRenderer.off('browser:changed', handler)
+  },
   listTasks: (projectId) => ipcRenderer.invoke('tasks:list', projectId),
   resolveTask: (projectId, taskId, status, comment) =>
     ipcRenderer.invoke('tasks:resolve', projectId, taskId, status, comment),

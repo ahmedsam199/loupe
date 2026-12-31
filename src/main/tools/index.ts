@@ -13,8 +13,8 @@ import { registerHttpTools } from './http'
 import { registerScriptTools, ScriptRunner } from './scripts'
 import { registerTaskTools } from './tasks'
 
-const SERVER_NAME = 'promethys'
-const TOKEN_VARIABLE = 'PROMETHYS_MCP_TOKEN'
+const SERVER_NAME = 'loupe'
+const TOKEN_VARIABLE = 'LOUPE_MCP_TOKEN'
 
 const INSTRUCTIONS = `These tools manage this project's task list, which records findings such as bugs and risks. They also read its git history, run its package.json scripts and safe commands, and test APIs and websites on this computer.
 - Before reporting or creating findings, call list_tasks. Don't create a task that is already listed, and don't report again what was resolved as by_design or cancelled.

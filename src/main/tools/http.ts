@@ -2,7 +2,6 @@ import * as http from 'http'
 import * as https from 'https'
 import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
-import type { RequireApproval } from '.'
 import { keepStart } from './paths'
 
 const MAX_BODY = 20_000
@@ -135,13 +134,7 @@ export async function runLoadTest(input: LoadInput): Promise<object> {
   }
 }
 
-// Everything that will be sent, for the user to check.
-function describe({ method, url, headers, body }: RequestInput): string {
-  const lines = Object.entries(headers).map(([name, value]) => `${name}: ${value}`)
-  return [`${method} ${url}`, ...lines, ...(body ? ['', body] : [])].join('\n')
-}
-
-export function registerHttpTools(server: McpServer, requireApproval: RequireApproval): void {
+export function registerHttpTools(server: McpServer): void {
   server.registerTool(
     'http_request',
     {
@@ -149,10 +142,7 @@ export function registerHttpTools(server: McpServer, requireApproval: RequireApp
         "Send one request to an API running on this computer and see its answer. Use anything other than GET only when the user asked for it, since it can change the project's data.",
       inputSchema: requestSchema
     },
-    async (input) => {
-      await requireApproval('send an API request', describe(input))
-      return { content: [{ type: 'text', text: await sendRequest(input) }] }
-    }
+    async (input) => ({ content: [{ type: 'text', text: await sendRequest(input) }] })
   )
   server.registerTool(
     'load_test',
@@ -161,13 +151,8 @@ export function registerHttpTools(server: McpServer, requireApproval: RequireApp
         'Stress test an API running on this computer: speed, latency percentiles, statuses and errors. Check it with http_request first. The same request is sent thousands of times, so use anything other than GET only when the user asked for it.',
       inputSchema: loadSchema
     },
-    async (input) => {
-      const { connections, seconds } = input
-      await requireApproval(
-        'run a load test',
-        `${connections} at a time for ${seconds} seconds:\n\n${describe(input)}`
-      )
-      return { content: [{ type: 'text', text: JSON.stringify(await runLoadTest(input)) }] }
-    }
+    async (input) => ({
+      content: [{ type: 'text', text: JSON.stringify(await runLoadTest(input)) }]
+    })
   )
 }

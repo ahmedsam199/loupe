@@ -33,6 +33,11 @@ export interface Task {
   chatId: number | null
 }
 
+// How a task was closed.
+export type Resolution = Exclude<Task['status'], 'open'>
+
+export type ResolveTaskResult = { ok: true } | { ok: false; error: string }
+
 // Something Claude may only do once the user allows it.
 export interface Approval {
   id: number
@@ -72,6 +77,13 @@ export interface Api {
   createProject: () => Promise<Project | null>
   // Open tasks first, then resolved ones, newest first in each. With null, of every project.
   listTasks: (projectId: number | null) => Promise<Task[]>
+  // Closes an open task. The comment says why, and later checks by Claude read it.
+  resolveTask: (
+    projectId: number,
+    taskId: number,
+    status: Resolution,
+    comment: string
+  ) => Promise<ResolveTaskResult>
   // Leaves out task chats, which are found through their task. With null, of every project.
   listChats: (projectId: number | null) => Promise<ChatSummary[]>
   listMessages: (chatId: number) => Promise<ChatMessage[]>

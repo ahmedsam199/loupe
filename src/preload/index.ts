@@ -7,6 +7,8 @@ const api: Api = {
   listProjects: () => ipcRenderer.invoke('projects:list'),
   createProject: () => ipcRenderer.invoke('projects:create'),
   listTasks: (projectId) => ipcRenderer.invoke('tasks:list', projectId),
+  resolveTask: (projectId, taskId, status, comment) =>
+    ipcRenderer.invoke('tasks:resolve', projectId, taskId, status, comment),
   listChats: (projectId) => ipcRenderer.invoke('chats:list', projectId),
   listMessages: (chatId) => ipcRenderer.invoke('chats:messages', chatId),
   addImage: async (projectId, file) => {

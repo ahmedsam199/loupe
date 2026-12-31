@@ -2,6 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
 import { Markdown } from '@renderer/features/chat/components/Markdown'
 import type { Task } from '../../../../../preload/index.d'
+import { CloseTaskButton } from './CloseTaskButton'
 import { TaskStatus } from './TaskStatus'
 
 interface TaskHeaderProps {
@@ -25,7 +26,10 @@ export function TaskHeader({
           <ArrowLeft />
           Tasks in {projectName}
         </Button>
-        <TaskStatus status={task.status} />
+        <div className="flex shrink-0 items-center gap-3">
+          <TaskStatus status={task.status} />
+          {task.status === 'open' && <CloseTaskButton task={task} />}
+        </div>
       </div>
       <h1 className="text-base font-medium wrap-anywhere">{task.title}</h1>
       <div className="wrap-anywhere">

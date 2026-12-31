@@ -6,11 +6,11 @@ import { answerApproval, askUser, listApprovals } from './approvals'
 import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
-import type { NewImage } from '../preload/index.d'
+import type { NewImage, Resolution } from '../preload/index.d'
 import type { MessageOptions } from '../shared/message-options'
 import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
-import { listTasks } from './tasks'
+import { listTasks, resolveTask } from './tasks'
 import { stopAllScripts } from './tools/scripts'
 
 // The message each window is waiting on, by the id of its web contents.
@@ -78,6 +78,17 @@ app.whenReady().then(() => {
     createProject(BrowserWindow.fromWebContents(event.sender)!)
   )
   ipcMain.handle('tasks:list', (_, projectId: number | null) => listTasks(projectId))
+  ipcMain.handle(
+    'tasks:resolve',
+    (_, projectId: number, taskId: number, status: Resolution, comment: string) => {
+      try {
+        resolveTask(projectId, taskId, status, comment.trim())
+        return { ok: true }
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+  )
   ipcMain.handle('chats:list', (_, projectId: number | null) => listChats(projectId))
   ipcMain.handle('chats:messages', (_, chatId: number) => listMessages(chatId))
   ipcMain.handle('images:add', (_, projectId: number, image: NewImage) => {

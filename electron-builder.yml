@@ -21,6 +21,9 @@ nsis:
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
 mac:
+  # Signs without an Apple certificate, because Macs with Apple chips don't open unsigned apps.
+  # Remove this line once there is a certificate.
+  identity: '-'
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.

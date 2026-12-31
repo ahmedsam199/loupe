@@ -1,10 +1,9 @@
 import { and, desc, eq, getTableColumns, sql } from 'drizzle-orm'
-import type { Task } from '../preload/index.d'
+import type { Resolution, Task } from '../preload/index.d'
 import { db } from './db'
 import { chats, tasks } from './db/schema'
 
 export type TaskRow = typeof tasks.$inferSelect
-export type Resolution = Exclude<TaskRow['status'], 'open'>
 
 // Open tasks first, then resolved ones, newest first in each. With null, of every project.
 export function listTasks(projectId: number | null): Task[] {
@@ -35,6 +34,7 @@ export function resolveTask(
   status: Resolution,
   resolutionComment: string
 ): TaskRow {
+  if (!resolutionComment.trim()) throw new Error('Say why the task is resolved.')
   const task = getTask(projectId, taskId)
   if (!task) throw new Error(`There is no task #${taskId} in this project.`)
   // Keeps the original reason from being overwritten.

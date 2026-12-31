@@ -1,0 +1,55 @@
+name: Build
+
+# Builds the app for every platform when main changes, such as when a pull request is merged.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # or by hand, from the Actions tab
+
+permissions:
+  contents: read
+
+env:
+  # electron-builder.yml sets a mirror for Electron. GitHub's servers can use the official source.
+  npm_config_electron_mirror: https://github.com/electron/electron/releases/download/
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # the other platforms still finish when one fails
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            script: build:win
+            files: dist/*.exe
+          - name: macOS
+            os: macos-latest
+            script: build:mac
+            files: dist/*.dmg
+          - name: Linux
+            os: ubuntu-latest
+            script: build:linux
+            files: |
+              dist/*.AppImage
+              dist/*.deb
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run ${{ matrix.script }} --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Loupe-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 30

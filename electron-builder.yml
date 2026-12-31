@@ -38,8 +38,8 @@ dmg:
   artifactName: ${name}-${version}-${arch}.${ext}
 linux:
   target:
+    # No snap, because its sandbox keeps the app from running Claude Code.
     - AppImage
-    - snap
     - deb
   maintainer: electronjs.org
   category: Utility

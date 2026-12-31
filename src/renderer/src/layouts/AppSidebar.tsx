@@ -33,8 +33,8 @@ import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import { paths } from '@renderer/lib/paths'
 import type { Project } from '../../../preload/index.d'
-import { SidebarResizer } from './SidebarResizer'
-import { useSidebarWidth } from './use-sidebar-width'
+import { Resizer } from './Resizer'
+import { useWidth } from './use-width'
 
 interface AppSidebarProps {
   projects: Project[]
@@ -56,7 +56,7 @@ export function AppSidebar({
   onToggle,
   onCreateProject
 }: AppSidebarProps): React.JSX.Element {
-  const { width, setWidth, resetWidth } = useSidebarWidth()
+  const width = useWidth({ storageKey: 'sidebar-width', min: 200, max: 480, initial: 256 })
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const open = (path: string): void => void navigate(path)
@@ -78,7 +78,7 @@ export function AppSidebar({
       collapsible="none"
       role="navigation"
       aria-label="Projects and chats"
-      style={{ '--sidebar-width': `${width}px` } as React.CSSProperties}
+      style={{ '--sidebar-width': `${width.width}px` } as React.CSSProperties}
       className="relative max-w-1/2 shrink-0 border-r border-sidebar-border"
     >
       <SidebarHeader className="gap-3 pt-4">
@@ -165,7 +165,7 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarResizer width={width} onResize={setWidth} onReset={resetWidth} />
+      <Resizer label="Resize sidebar" edge="right" width={width} />
     </Sidebar>
   )
 }

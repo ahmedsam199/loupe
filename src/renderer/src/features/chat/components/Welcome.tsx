@@ -1,7 +1,13 @@
-import { Bug, FlaskConical, Gauge, ShieldCheck } from 'lucide-react'
+import { Bug, FlaskConical, Gauge, GitCompare, ShieldCheck } from 'lucide-react'
 import { Item, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@renderer/components/ui/item'
 
 const starters = [
+  {
+    Icon: GitCompare,
+    title: 'Review my changes',
+    prompt:
+      'Review my changes on this branch, including uncommitted and new files. Create a task for each problem you confirm.'
+  },
   {
     Icon: Bug,
     title: 'Explain failing tests',
@@ -36,7 +42,7 @@ export function Welcome({ onPick }: WelcomeProps): React.JSX.Element {
       <h1 className="text-3xl font-semibold tracking-tight text-balance">What should we test?</h1>
       <ItemGroup className="grid gap-2 sm:grid-cols-2">
         {starters.map(({ Icon, title, prompt }) => (
-          <div key={title} role="listitem">
+          <div key={title} role="listitem" className="sm:first:col-span-2">
             <Item asChild variant="outline" className="bg-card/60 text-left hover:bg-muted">
               <button type="button" title={prompt} onClick={() => onPick(prompt)}>
                 <ItemMedia variant="icon" className="text-muted-foreground">

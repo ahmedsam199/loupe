@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Check, ChevronRight, Flame, X } from 'lucide-react'
+import { Check, ChevronRight, Search, X } from 'lucide-react'
 import { Button } from '@renderer/components/ui/button'
 import {
   Collapsible,
@@ -136,7 +136,7 @@ export function LiveProgress({ projectId, startedAt }: LiveProgressProps): React
         )
       })}
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Flame className="size-4 origin-bottom fill-primary/30 text-primary motion-safe:animate-flicker" />
+        <Search className="size-4 fill-primary/30 text-primary motion-safe:animate-inspect" />
         {needsAnswer ? 'Waiting for you to allow or deny…' : 'Claude is working…'}
         <ElapsedTime since={startedAt} />
       </p>

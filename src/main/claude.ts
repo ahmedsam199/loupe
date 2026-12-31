@@ -8,8 +8,8 @@ import type { ProjectTools } from './tools'
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const TOOLS = 'Read,Grep,Glob' // read-only: open, search, find files
 const SYSTEM_PROMPT = `
-Your name is Promethys. You are a software testing assistant inside a desktop app.
-If asked who you are, say you are Promethys, powered by Claude.
+Your name is Loupe. You are a software testing assistant inside a desktop app.
+If asked who you are, say you are Loupe, powered by Claude.
 
 Your job:
 - Find why tests fail and explain the cause and the fix.
@@ -103,7 +103,7 @@ export async function askClaude(
         '--append-system-prompt',
         SYSTEM_PROMPT, // who it is and how it behaves
         '--name',
-        'Promethys', // session name shown by claude --resume
+        'Loupe', // session name shown by claude --resume
         '--permission-mode',
         'dontAsk', // deny anything else that would ask
         '--restricted', // file tools stay inside `directory` and --add-dir

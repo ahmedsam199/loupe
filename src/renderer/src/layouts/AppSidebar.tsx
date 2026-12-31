@@ -1,6 +1,5 @@
 import {
   ChevronRight,
-  Flame,
   Folder,
   FolderOpen,
   ListTodo,
@@ -19,6 +18,7 @@ import {
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
@@ -32,6 +32,7 @@ import { ChatList } from '@renderer/features/chat/components/ChatList'
 import type { NewMessage } from '@renderer/features/chat/hooks/use-chats'
 import { Spinner } from '@renderer/components/ui/spinner'
 import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
+import { SettingsButton } from '@renderer/features/settings/components/SettingsButton'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import { paths } from '@renderer/lib/paths'
 import type { Project } from '../../../preload/index.d'
@@ -88,8 +89,13 @@ export function AppSidebar({
     >
       <SidebarHeader className="gap-3 pt-4">
         <p className="flex items-center gap-2 px-2 text-base font-semibold tracking-tight">
-          <Flame className="size-5 fill-primary/30 text-primary" />
-          Promethys
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-black text-[0.6875rem] font-bold tracking-normal text-white ring-1 ring-white/20"
+          >
+            LP
+          </span>
+          Loupe
         </p>
         <SidebarMenu>
           {links.map(({ label, title, path, Icon }) => (
@@ -175,6 +181,9 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SettingsButton />
+      </SidebarFooter>
       <Resizer label="Resize sidebar" edge="right" width={width} />
     </Sidebar>
   )

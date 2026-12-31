@@ -165,7 +165,7 @@ export function Conversation({
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={cn('flex min-w-0 flex-1 flex-col gap-4 p-6', isNew && 'bg-hearth')}
+      className={cn('flex min-w-0 flex-1 flex-col gap-4 p-6', isNew && 'bg-glow')}
     >
       {header}
       {/* column-reverse keeps the view scrolled to the newest message */}

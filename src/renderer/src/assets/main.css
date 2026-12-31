@@ -24,7 +24,7 @@
   --color-chart-1: var(--chart-1);
   --color-status-fixed: var(--status-fixed);
   --color-status-by-design: var(--status-by-design);
-  --animate-flicker: flicker 1.6s ease-in-out infinite;
+  --animate-inspect: inspect 2s linear infinite;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -53,74 +53,109 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.625rem;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* Fire against a night sky. The ember colour marks what matters: actions and what is live. */
-.dark {
+/* The themes, each with a light and a dark version. They go on any element with data-theme, not
+   only the page, so the settings can show versions that are not in use.
+
+   --primary marks what matters: actions and what is live. The surfaces are shades of one colour:
+   --tint is its chroma and hue, and in dark versions --lift makes all of them lighter. */
+[data-theme='highlighter'] {
+  --primary: oklch(0.44 0.105 122);
+  --primary-foreground: oklch(0.99 0.01 118);
+  --tint: 0.01 112;
+}
+.dark[data-theme='highlighter'] {
+  --primary: oklch(0.9 0.19 118);
+  --primary-foreground: oklch(0.18 0.03 118);
+  --tint: 0 0;
+  --lift: 0;
+}
+[data-theme='mono'] {
+  --primary: oklch(0.2 0 0);
+  --primary-foreground: oklch(0.98 0 0);
+  --tint: 0 0;
+}
+.dark[data-theme='mono'] {
+  --primary: oklch(0.97 0 0);
+  --primary-foreground: oklch(0.16 0 0);
+  --tint: 0 0;
+  --lift: 0.07;
+}
+[data-theme='ice'] {
+  --primary: oklch(0.44 0.09 230);
+  --primary-foreground: oklch(0.99 0.01 225);
+  --tint: 0.01 235;
+}
+.dark[data-theme='ice'] {
+  --primary: oklch(0.85 0.11 205);
+  --primary-foreground: oklch(0.18 0.03 205);
+  --tint: 0.035 235;
+  --lift: 0.04;
+}
+[data-theme='violet'] {
+  --primary: oklch(0.46 0.2 295);
+  --primary-foreground: oklch(0.99 0.01 295);
+  --tint: 0.015 300;
+}
+.dark[data-theme='violet'] {
+  --primary: oklch(0.75 0.15 295);
+  --primary-foreground: oklch(0.17 0.03 295);
+  --tint: 0.045 295;
+  --lift: 0.04;
+}
+
+[data-theme] {
+  color-scheme: light;
+  --background: oklch(0.985 var(--tint));
+  --foreground: oklch(0.2 var(--tint));
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(0.925 var(--tint));
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.945 var(--tint));
+  --muted-foreground: oklch(0.47 var(--tint));
+  --accent: oklch(0.93 var(--tint));
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.53 0.21 27);
+  --border: oklch(0 0 0 / 12%);
+  --input: oklch(0 0 0 / 18%);
+  --ring: var(--primary);
+  --sidebar: oklch(0.96 var(--tint));
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.92 var(--tint));
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: oklch(0 0 0 / 10%);
+  --sidebar-ring: var(--primary);
+  --status-fixed: oklch(0.5 0.12 160);
+  --status-by-design: oklch(0.5 0.12 240);
+}
+.dark[data-theme] {
   color-scheme: dark;
-  --background: oklch(0.17 0.018 255);
-  --foreground: oklch(0.96 0.006 80);
-  --card: oklch(0.215 0.021 255);
-  --card-foreground: oklch(0.96 0.006 80);
-  --popover: oklch(0.215 0.021 255);
-  --popover-foreground: oklch(0.96 0.006 80);
-  --primary: oklch(0.76 0.16 55);
-  --primary-foreground: oklch(0.2 0.04 50);
-  --secondary: oklch(0.27 0.024 255);
-  --secondary-foreground: oklch(0.96 0.006 80);
-  --muted: oklch(0.26 0.023 255);
-  --muted-foreground: oklch(0.72 0.02 255);
-  --accent: oklch(0.27 0.024 255);
-  --accent-foreground: oklch(0.96 0.006 80);
+  --background: oklch(calc(0.16 + var(--lift)) var(--tint));
+  --foreground: oklch(0.97 0 0);
+  --card: oklch(calc(0.2 + var(--lift)) var(--tint));
+  --popover: oklch(calc(0.2 + var(--lift)) var(--tint));
+  --secondary: oklch(calc(0.27 + var(--lift)) var(--tint));
+  --muted: oklch(calc(0.25 + var(--lift)) var(--tint));
+  --muted-foreground: oklch(0.73 0 0);
+  --accent: oklch(calc(0.27 + var(--lift)) var(--tint));
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.8 0.04 255 / 13%);
-  --input: oklch(0.8 0.04 255 / 18%);
-  --ring: oklch(0.76 0.16 55);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.145 0.017 255);
-  --sidebar-foreground: oklch(0.96 0.006 80);
-  --sidebar-primary: oklch(0.76 0.16 55);
-  --sidebar-primary-foreground: oklch(0.2 0.04 50);
-  --sidebar-accent: oklch(0.24 0.024 255);
-  --sidebar-accent-foreground: oklch(0.96 0.006 80);
-  --sidebar-border: oklch(0.8 0.04 255 / 9%);
-  --sidebar-ring: oklch(0.76 0.16 55);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --sidebar: oklch(calc(0.13 + var(--lift)) var(--tint));
+  --sidebar-accent: oklch(calc(0.23 + var(--lift)) var(--tint));
+  --sidebar-border: oklch(1 0 0 / 8%);
   --status-fixed: oklch(0.78 0.14 160);
   --status-by-design: oklch(0.76 0.1 240);
 }
@@ -137,27 +172,31 @@
   }
 }
 
-/* A glow from below, like a fire just out of view. */
-@utility bg-hearth {
+/* A faint light from below. */
+@utility bg-glow {
   background-image: radial-gradient(
     70% 45% at 50% 100%,
-    color-mix(in oklch, var(--primary) 16%, transparent),
+    color-mix(in oklch, var(--foreground) 7%, transparent),
     transparent
   );
 }
 
-@keyframes flicker {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
+/* A theme as a ball lit in its colour. */
+@utility bg-orb {
+  background-image: radial-gradient(
+    circle at 70% 25%,
+    var(--primary),
+    color-mix(in oklab, var(--primary) 25%, var(--background)) 55%,
+    var(--background)
+  );
+}
+
+/* Moves in a small circle without turning, like a magnifier held over something. */
+@keyframes inspect {
+  from {
+    transform: rotate(0deg) translateX(2px) rotate(0deg);
   }
-  40% {
-    opacity: 0.55;
-    transform: scale(0.92);
-  }
-  65% {
-    opacity: 0.85;
-    transform: scale(1.04);
+  to {
+    transform: rotate(360deg) translateX(2px) rotate(-360deg);
   }
 }

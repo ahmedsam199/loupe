@@ -1,3 +1,4 @@
+import { existsSync } from 'fs'
 import { join } from 'path'
 import { app } from 'electron'
 import Database from 'better-sqlite3'
@@ -5,6 +6,11 @@ import { isNull } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import * as schema from './schema'
+
+// The app used to be called Promethys. Its data stays in the folder with that name, because chats,
+// projects and Claude's sessions refer to files there by their full path.
+const oldDataFolder = join(app.getPath('appData'), 'promethys')
+if (existsSync(join(oldDataFolder, 'app.db'))) app.setPath('userData', oldDataFolder)
 
 const sqlite = new Database(join(app.getPath('userData'), 'app.db'))
 sqlite.pragma('journal_mode = WAL')

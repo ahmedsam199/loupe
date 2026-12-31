@@ -15,7 +15,11 @@ import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
 import { toResult } from './result'
 import { listTasks, resolveTask } from './tasks'
+import { loadTerminalPath } from './terminal-path'
 import { stopAllScripts } from './tools/scripts'
+
+// Can take a second, so it starts before anything needs it.
+void loadTerminalPath()
 
 // The message each window is waiting on, by the id of its web contents.
 const sending = new Map<number, AbortController>()

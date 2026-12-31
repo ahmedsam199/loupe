@@ -3,6 +3,7 @@ import { existsSync } from 'fs'
 import type { ProgressItem } from '../preload/index.d'
 import { isEffort, isModel, type MessageOptions } from '../shared/message-options'
 import { ProgressTracker, type ClaudeEvent } from './progress'
+import { loadTerminalPath } from './terminal-path'
 import type { ProjectTools } from './tools'
 
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -82,6 +83,7 @@ export async function askClaude(
     throw new Error(`The project folder no longer exists: ${directory}`)
   }
 
+  await loadTerminalPath()
   // An API key in the environment would take priority over the Claude login.
   const env = { ...process.env, ...projectTools.env }
   delete env.ANTHROPIC_API_KEY

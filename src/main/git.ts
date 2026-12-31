@@ -1,6 +1,8 @@
 import { execFile } from 'child_process'
+import { loadTerminalPath } from './terminal-path'
 
-export function runGit(directory: string, args: string[], timeout = 30_000): Promise<string> {
+export async function runGit(directory: string, args: string[], timeout = 30_000): Promise<string> {
+  await loadTerminalPath()
   return new Promise((resolve, reject) => {
     execFile(
       'git',

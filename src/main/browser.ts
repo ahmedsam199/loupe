@@ -5,19 +5,48 @@ import { isLocal } from './tools/http'
 
 const PAGE_SIZE = { width: 1280, height: 800 }
 const LOAD_TIMEOUT_MS = 30_000
-// For scripts that fill the page, or go to another one, right after it has loaded.
+// For scripts that change the page, or go to another one, right after it has loaded or a click.
 const SETTLE_MS = 500
 const DRAW_TRIES = 20
 const MAX_ERRORS = 50
 
+// Real pop-ups would open on the user's screen and wait there. Logged as errors to be reported.
+const ANSWER_POPUPS = `{
+  const report = console.error.bind(console)
+  window.alert = (text) => report('Pop-up: ' + text)
+  window.confirm = (text) => {
+    report('Pop-up, answered with OK: ' + text)
+    return true
+  }
+  window.prompt = (text, answer = '') => {
+    report('Pop-up, answered with "' + answer + '": ' + text)
+    return answer
+  }
+}`
+
 interface Browser {
   view: WebContentsView
-  // What went wrong on the page since it was last read. A set, as errors often repeat.
+  devTools: Promise<Debugger>
+  // What went wrong on the page since it was last read, and its pop-ups. A set, as errors often
+  // repeat.
   errors: Set<string>
 }
 
 // The browser Claude tests each project's website in, by project id. Kept until the app quits.
 const browsers = new Map<number, Browser>()
+
+async function connectDevTools({ webContents }: WebContentsView): Promise<Debugger> {
+  // They need a page to connect to.
+  await webContents.loadURL('about:blank')
+  const devTools = webContents.debugger
+  devTools.attach()
+  // Otherwise Chromium slows pages down and doesn't draw them, as nobody can see them.
+  await devTools.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await devTools.sendCommand('Page.enable')
+  await devTools.sendCommand('Page.addScriptToEvaluateOnNewDocument', { source: ANSWER_POPUPS })
+  await devTools.sendCommand('Page.setInterceptFileChooserDialog', { enabled: true })
+  return devTools
+}
 
 function createBrowser(projectId: number): Browser {
   const errors = new Set<string>()
@@ -46,7 +75,11 @@ function createBrowser(projectId: number): Browser {
 
   const view = new WebContentsView({
     // Opening a page must not take the cursor away from what the user is typing.
-    webPreferences: { session: projectSession, focusOnNavigation: false }
+    webPreferences: {
+      session: projectSession,
+      focusOnNavigation: false,
+      disableDialogs: true // those ANSWER_POPUPS can't reach, in frames of other websites
+    }
   })
   view.setBounds({ x: 0, y: 0, ...PAGE_SIZE })
   view.setVisible(false)
@@ -54,18 +87,23 @@ function createBrowser(projectId: number): Browser {
   view.webContents.on('console-message', ({ level, message }) => {
     if (level === 'error') addError(message)
   })
+  view.webContents.debugger.on('message', (_, method) => {
+    if (method === 'Page.fileChooserOpened') addError('The page asked for a file. None was chosen.')
+  })
+  // Leave pages that ask to stay, such as those with unsaved changes.
+  view.webContents.on('will-prevent-unload', (event) => event.preventDefault())
   // Links that open a new tab open here instead, as there is only one.
   view.webContents.setWindowOpenHandler(({ url }) => {
     if (isLocal(url)) view.webContents.loadURL(url).catch(() => {}) // the page shows the error
     return { action: 'deny' }
   })
-  return { view, errors }
+  return { view, devTools: connectDevTools(view), errors }
 }
 
 function getOpenPage(projectId: number): Browser {
   const browser = browsers.get(projectId)
   const url = browser?.view.webContents.getURL()
-  if (!browser || !url) throw new Error('Open a page first.')
+  if (!browser || !url || url === 'about:blank') throw new Error('Open a page first.')
   if (!isLocal(url)) {
     throw new Error(
       `The page tried to go to ${url}. That was blocked, because it is not on this computer. Open another page to continue.`
@@ -74,15 +112,12 @@ function getOpenPage(projectId: number): Browser {
   return browser
 }
 
-// Needs a page to be open.
-async function getDevTools({ view }: Browser): Promise<Debugger> {
-  const devTools = view.webContents.debugger
-  if (!devTools.isAttached()) {
-    devTools.attach()
-    // Otherwise Chromium slows the page down and doesn't draw it, as nobody can see it.
-    await devTools.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true })
+// Waits for what a click or a script started, such as going to another page.
+async function settle({ view }: Browser): Promise<void> {
+  for (let waited = 0; waited < LOAD_TIMEOUT_MS; waited += SETTLE_MS) {
+    await wait(SETTLE_MS)
+    if (!view.webContents.isLoadingMainFrame()) return
   }
-  return devTools
 }
 
 // Resolves once the page has loaded.
@@ -95,14 +130,16 @@ export async function openPage(projectId: number, url: string): Promise<void> {
   // Pages are only drawn in a window, even while invisible. Adding one twice does nothing.
   BrowserWindow.getAllWindows()[0].contentView.addChildView(browser.view)
 
+  await browser.devTools
+  // Without this, an address with a # would only scroll or change the page that is open.
+  await browser.view.webContents.loadURL('about:blank')
   browser.errors.clear()
   const isLoaded = await Promise.race([
     browser.view.webContents.loadURL(url).then(() => true),
     wait(LOAD_TIMEOUT_MS, false)
   ])
   if (!isLoaded) throw new Error('The page was still loading after 30 seconds.')
-  await getDevTools(browser)
-  await wait(SETTLE_MS)
+  await settle(browser)
 }
 
 export function getPageUrl(projectId: number): string {
@@ -116,10 +153,8 @@ export interface PageContent {
 }
 
 export async function readPage(projectId: number): Promise<PageContent> {
-  const browser = getOpenPage(projectId)
-  const { view, errors } = browser
-  const devTools = await getDevTools(browser)
-  const { nodes } = await devTools.sendCommand('Accessibility.getFullAXTree')
+  const { view, devTools, errors } = getOpenPage(projectId)
+  const { nodes } = await (await devTools).sendCommand('Accessibility.getFullAXTree')
   const content = {
     title: view.webContents.getTitle(),
     text: toPageText(nodes),
@@ -141,4 +176,84 @@ export async function takeScreenshot(projectId: number): Promise<Buffer> {
       await wait(100)
     }
   }
+}
+
+// The functions below take an element's number in the page's text. Chromium's own errors say
+// what is wrong with one, such as that it is gone.
+
+export async function clickElement(projectId: number, element: number): Promise<void> {
+  const browser = getOpenPage(projectId)
+  const devTools = await browser.devTools
+  await devTools.sendCommand('DOM.scrollIntoViewIfNeeded', { backendNodeId: element })
+  const { quads } = await devTools.sendCommand('DOM.getContentQuads', { backendNodeId: element })
+  // Opposite corners. Text over several lines has more than one box.
+  const [left, top, , , right, bottom] = quads[0]
+  const point = { x: (left + right) / 2, y: (top + bottom) / 2 }
+  await devTools.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await devTools.sendCommand('Input.dispatchMouseEvent', {
+      type,
+      ...point,
+      button: 'left',
+      clickCount: 1
+    })
+  }
+  await settle(browser)
+}
+
+// Replaces what is in the field.
+export async function typeText(
+  projectId: number,
+  element: number,
+  text: string,
+  pressEnter: boolean
+): Promise<void> {
+  const browser = getOpenPage(projectId)
+  const devTools = await browser.devTools
+  await devTools.sendCommand('DOM.focus', { backendNodeId: element })
+  await devTools.sendCommand('Input.dispatchKeyEvent', {
+    type: 'keyDown',
+    commands: ['selectAll']
+  })
+  await devTools.sendCommand('Input.insertText', { text: '' })
+  // One key at a time, as date fields need.
+  for (const key of text) {
+    await devTools.sendCommand('Input.dispatchKeyEvent', {
+      type: 'char',
+      text: key === '\n' ? '\r' : key
+    })
+  }
+  if (pressEnter) {
+    const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }
+    await devTools.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter })
+    await devTools.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...enter })
+  }
+  await settle(browser)
+}
+
+// Runs in the page, on the list. Its options open outside the page, where clicks can't reach.
+const SELECT_OPTION = `function (name) {
+  const option = [...(this.options ?? [])].find(({ label }) => label.trim() === name)
+  if (!option || option.disabled || this.disabled) return false
+  option.selected = true
+  this.dispatchEvent(new Event('input', { bubbles: true }))
+  this.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}`
+
+export async function selectOption(
+  projectId: number,
+  element: number,
+  option: string
+): Promise<void> {
+  const browser = getOpenPage(projectId)
+  const devTools = await browser.devTools
+  const { object } = await devTools.sendCommand('DOM.resolveNode', { backendNodeId: element })
+  const { result } = await devTools.sendCommand('Runtime.callFunctionOn', {
+    objectId: object.objectId,
+    functionDeclaration: SELECT_OPTION,
+    arguments: [{ value: option }]
+  })
+  if (!result.value) throw new Error(`"${option}" can't be chosen there.`)
+  await settle(browser)
 }

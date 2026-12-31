@@ -10,6 +10,7 @@ import {
   InputGroupButton,
   InputGroupTextarea
 } from '@renderer/components/ui/input-group'
+import { BranchPicker } from '@renderer/features/branch/components/BranchPicker'
 import { StoppedError, useMessages, type SendMessage } from '../hooks/use-chats'
 import { useMessageOptions } from '../hooks/use-message-options'
 import { joinImages, splitImages } from '../lib/image-references'
@@ -275,6 +276,11 @@ export function Conversation({
             )}
           </InputGroupAddon>
         </InputGroup>
+        <BranchPicker
+          key={projectId}
+          projectId={projectId}
+          isClaudeWorking={send.isPending && send.variables.projectId === projectId}
+        />
       </form>
     </main>
   )

@@ -3,11 +3,13 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { answerApproval, askUser, listApprovals } from './approvals'
+import { fetchBranches, listBranches, switchBranch } from './branches'
 import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
-import type { NewImage, Resolution } from '../preload/index.d'
+import type { Branch, NewImage, Resolution } from '../preload/index.d'
 import type { MessageOptions } from '../shared/message-options'
+import { toGitResult } from './git'
 import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
 import { listTasks, resolveTask } from './tasks'
@@ -76,6 +78,11 @@ app.whenReady().then(() => {
   ipcMain.handle('projects:list', () => listProjects())
   ipcMain.handle('projects:create', (event) =>
     createProject(BrowserWindow.fromWebContents(event.sender)!)
+  )
+  ipcMain.handle('branches:list', (_, projectId: number) => listBranches(projectId))
+  ipcMain.handle('branches:fetch', (_, projectId: number) => toGitResult(fetchBranches(projectId)))
+  ipcMain.handle('branches:switch', (_, projectId: number, branch: Branch) =>
+    toGitResult(switchBranch(projectId, branch))
   )
   ipcMain.handle('tasks:list', (_, projectId: number | null) => listTasks(projectId))
   ipcMain.handle(

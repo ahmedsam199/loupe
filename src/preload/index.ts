@@ -6,6 +6,9 @@ import type { Api, NewImage, ProgressItem } from './index.d'
 const api: Api = {
   listProjects: () => ipcRenderer.invoke('projects:list'),
   createProject: () => ipcRenderer.invoke('projects:create'),
+  listBranches: (projectId) => ipcRenderer.invoke('branches:list', projectId),
+  fetchBranches: (projectId) => ipcRenderer.invoke('branches:fetch', projectId),
+  switchBranch: (projectId, branch) => ipcRenderer.invoke('branches:switch', projectId, branch),
   listTasks: (projectId) => ipcRenderer.invoke('tasks:list', projectId),
   resolveTask: (projectId, taskId, status, comment) =>
     ipcRenderer.invoke('tasks:resolve', projectId, taskId, status, comment),

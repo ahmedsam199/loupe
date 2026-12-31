@@ -7,6 +7,21 @@ export interface Project {
   projectDirectory: string
 }
 
+export interface Branch {
+  name: string
+  // The remote it is on, such as origin, or null for a local branch.
+  remote: string | null
+}
+
+export interface BranchList {
+  // Null when a commit is checked out instead of a branch.
+  current: string | null
+  // Local ones first, latest commit first in each. Remote ones only without a local namesake.
+  branches: Branch[]
+}
+
+export type GitResult = { ok: true } | { ok: false; error: string }
+
 export interface ChatSummary {
   id: number
   projectId: number
@@ -75,6 +90,12 @@ export interface Api {
   listProjects: () => Promise<Project[]>
   // Asks the user for a folder. Resolves to null if they cancel.
   createProject: () => Promise<Project | null>
+  // Remote branches are as of the last fetch. Resolves to null outside a git repository.
+  listBranches: (projectId: number) => Promise<BranchList | null>
+  // Updates what is known of every remote, without changing the project's files.
+  fetchBranches: (projectId: number) => Promise<GitResult>
+  // A remote branch gets a local one that follows it.
+  switchBranch: (projectId: number, branch: Branch) => Promise<GitResult>
   // Open tasks first, then resolved ones, newest first in each. With null, of every project.
   listTasks: (projectId: number | null) => Promise<Task[]>
   // Closes an open task. The comment says why, and later checks by Claude read it.

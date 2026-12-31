@@ -1,11 +1,11 @@
 import {
   ChevronRight,
-  Flame,
   Folder,
   FolderOpen,
   ListTodo,
   MessagesSquare,
   Plus,
+  Search,
   SquarePen
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
@@ -88,8 +88,8 @@ export function AppSidebar({
     >
       <SidebarHeader className="gap-3 pt-4">
         <p className="flex items-center gap-2 px-2 text-base font-semibold tracking-tight">
-          <Flame className="size-5 fill-primary/30 text-primary" />
-          Promethys
+          <Search className="size-5 fill-primary/30 text-primary" />
+          Loupe
         </p>
         <SidebarMenu>
           {links.map(({ label, title, path, Icon }) => (

@@ -1,6 +1,6 @@
-import { execFile } from 'child_process'
 import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
+import { runGit } from '../git'
 import { keepStart } from './paths'
 
 const MAX_OUTPUT = 40_000
@@ -57,28 +57,6 @@ function toArguments({ command, ref, path, limit, stat }: GitInput): string[] {
       if (!path) throw new Error('blame needs a path.')
       return ['blame', '--date=short', '--no-textconv', ...refs, ...paths]
   }
-}
-
-export function runGit(directory: string, args: string[]): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile(
-      'git',
-      // fsmonitor is another setting that can run a program.
-      ['--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false', ...args],
-      {
-        cwd: directory,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-        windowsHide: true,
-        timeout: 30_000,
-        maxBuffer: 50_000_000
-      },
-      (error, stdout, stderr) => {
-        if (error) return reject(new Error(stderr.trim() || error.message))
-        // Remote addresses can contain a password or token.
-        resolve(stdout.replace(/(\w+:\/\/)[^/\s@]+@/g, '$1'))
-      }
-    )
-  })
 }
 
 export function registerGitTool(server: McpServer, directory: string): void {

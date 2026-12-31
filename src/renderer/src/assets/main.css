@@ -24,7 +24,7 @@
   --color-chart-1: var(--chart-1);
   --color-status-fixed: var(--status-fixed);
   --color-status-by-design: var(--status-by-design);
-  --animate-flicker: flicker 1.6s ease-in-out infinite;
+  --animate-inspect: inspect 2s linear infinite;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -146,18 +146,12 @@
   );
 }
 
-@keyframes flicker {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
+/* Moves in a small circle without turning, like a magnifier held over something. */
+@keyframes inspect {
+  from {
+    transform: rotate(0deg) translateX(2px) rotate(0deg);
   }
-  40% {
-    opacity: 0.55;
-    transform: scale(0.92);
-  }
-  65% {
-    opacity: 0.85;
-    transform: scale(1.04);
+  to {
+    transform: rotate(360deg) translateX(2px) rotate(-360deg);
   }
 }

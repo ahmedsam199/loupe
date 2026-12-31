@@ -76,6 +76,12 @@ function describeTool(
       return { label: 'Request', detail: `${get('method') || 'GET'} ${get('url')}` }
     case 'load_test':
       return { label: 'Load test', detail: `${get('method') || 'GET'} ${get('url')}` }
+    case 'open_page':
+      return { label: 'Open page', detail: get('url') }
+    case 'read_page':
+      return { label: 'Read the page', detail: '' }
+    case 'take_screenshot':
+      return { label: 'Take a screenshot', detail: '' }
     default:
       return { label: tool, detail: '' }
   }

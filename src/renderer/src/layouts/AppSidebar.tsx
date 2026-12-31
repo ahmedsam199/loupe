@@ -5,7 +5,6 @@ import {
   ListTodo,
   MessagesSquare,
   Plus,
-  Search,
   SquarePen
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
@@ -88,7 +87,12 @@ export function AppSidebar({
     >
       <SidebarHeader className="gap-3 pt-4">
         <p className="flex items-center gap-2 px-2 text-base font-semibold tracking-tight">
-          <Search className="size-5 fill-primary/30 text-primary" />
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-black text-[0.6875rem] font-bold tracking-normal text-white ring-1 ring-white/20"
+          >
+            LP
+          </span>
           Loupe
         </p>
         <SidebarMenu>

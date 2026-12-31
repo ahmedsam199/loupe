@@ -9,9 +9,9 @@ import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
 import type { Branch, NewImage, Resolution } from '../preload/index.d'
 import type { MessageOptions } from '../shared/message-options'
-import { toGitResult } from './git'
 import { addImage, readImage } from './images'
 import { createProject, listProjects } from './projects'
+import { toResult } from './result'
 import { listTasks, resolveTask } from './tasks'
 import { stopAllScripts } from './tools/scripts'
 
@@ -80,9 +80,9 @@ app.whenReady().then(() => {
     createProject(BrowserWindow.fromWebContents(event.sender)!)
   )
   ipcMain.handle('branches:list', (_, projectId: number) => listBranches(projectId))
-  ipcMain.handle('branches:fetch', (_, projectId: number) => toGitResult(fetchBranches(projectId)))
+  ipcMain.handle('branches:fetch', (_, projectId: number) => toResult(fetchBranches(projectId)))
   ipcMain.handle('branches:switch', (_, projectId: number, branch: Branch) =>
-    toGitResult(switchBranch(projectId, branch))
+    toResult(switchBranch(projectId, branch))
   )
   ipcMain.handle('tasks:list', (_, projectId: number | null) => listTasks(projectId))
   ipcMain.handle(

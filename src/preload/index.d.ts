@@ -20,7 +20,8 @@ export interface BranchList {
   branches: Branch[]
 }
 
-export type GitResult = { ok: true } | { ok: false; error: string }
+// Of something that has nothing to return.
+export type Result = { ok: true } | { ok: false; error: string }
 
 export interface ChatSummary {
   id: number
@@ -93,9 +94,9 @@ export interface Api {
   // Remote branches are as of the last fetch. Resolves to null outside a git repository.
   listBranches: (projectId: number) => Promise<BranchList | null>
   // Updates what is known of every remote, without changing the project's files.
-  fetchBranches: (projectId: number) => Promise<GitResult>
+  fetchBranches: (projectId: number) => Promise<Result>
   // A remote branch gets a local one that follows it.
-  switchBranch: (projectId: number, branch: Branch) => Promise<GitResult>
+  switchBranch: (projectId: number, branch: Branch) => Promise<Result>
   // Open tasks first, then resolved ones, newest first in each. With null, of every project.
   listTasks: (projectId: number | null) => Promise<Task[]>
   // Closes an open task. The comment says why, and later checks by Claude read it.

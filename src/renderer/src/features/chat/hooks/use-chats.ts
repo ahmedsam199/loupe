@@ -10,7 +10,7 @@ import { tasksKey } from '@renderer/features/task/hooks/use-tasks'
 import type { ChatMessage, ChatSummary, ProgressItem } from '../../../../../preload/index.d'
 import type { MessageOptions } from '../../../../../shared/message-options'
 
-interface NewMessage {
+export interface NewMessage {
   projectId: number
   chatId: number | null
   // The task the chat is about, or null for an ordinary chat.

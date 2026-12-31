@@ -29,6 +29,8 @@ import {
   SidebarMenuItem
 } from '@renderer/components/ui/sidebar'
 import { ChatList } from '@renderer/features/chat/components/ChatList'
+import type { NewMessage } from '@renderer/features/chat/hooks/use-chats'
+import { Spinner } from '@renderer/components/ui/spinner'
 import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
 import { paths } from '@renderer/lib/paths'
@@ -41,6 +43,8 @@ interface AppSidebarProps {
   // The project in the address or, where there is none, the last one opened.
   project: Project
   error: Error | null
+  // The message Claude is answering, if any.
+  working: NewMessage | null
   isCreatingProject: boolean
   isExpanded: (projectId: number) => boolean
   onToggle: (projectId: number) => void
@@ -51,6 +55,7 @@ export function AppSidebar({
   projects,
   project,
   error,
+  working,
   isCreatingProject,
   isExpanded,
   onToggle,
@@ -120,6 +125,7 @@ export function AppSidebar({
             <SidebarMenu>
               {projects.map(({ id, name, projectDirectory }) => {
                 const expanded = isExpanded(id)
+                const workingHere = working?.projectId === id ? working : null
                 const FolderIcon = expanded ? FolderOpen : Folder
                 // These views have no row of their own, so their project is marked instead.
                 const isActive =
@@ -145,6 +151,10 @@ export function AppSidebar({
                               expanded && 'rotate-90'
                             )}
                           />
+                          {/* Otherwise its row below shows this. */}
+                          {workingHere && !expanded && (
+                            <Spinner aria-label="Claude is working" className="text-primary" />
+                          )}
                           <OpenTaskCount projectId={id} />
                         </SidebarMenuButton>
                       </CollapsibleTrigger>
@@ -155,7 +165,7 @@ export function AppSidebar({
                         onNewChat={() => open(paths.newChat(id))}
                       />
                       <CollapsibleContent>
-                        <ChatList projectId={id} />
+                        <ChatList projectId={id} working={workingHere} />
                       </CollapsibleContent>
                     </SidebarMenuItem>
                   </Collapsible>

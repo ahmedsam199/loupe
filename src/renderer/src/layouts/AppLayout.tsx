@@ -100,6 +100,7 @@ export function AppLayout(): React.JSX.Element {
         projects={projects.data ?? []}
         project={project}
         error={error}
+        working={working}
         isCreatingProject={createProject.isPending}
         isExpanded={isExpanded}
         onToggle={(id) => setExpanded((current) => ({ ...current, [id]: !isExpanded(id) }))}

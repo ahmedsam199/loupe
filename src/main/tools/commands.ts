@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import * as z from 'zod'
 import type { RequireApproval } from '.'
 import { checkCommand, PROGRAM_NAMES } from './guardrails'

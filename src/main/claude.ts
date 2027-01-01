@@ -1,13 +1,14 @@
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
+import { query, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { ProgressItem } from '../preload/index.d'
 import { isEffort, isModel, type MessageOptions } from '../shared/message-options'
-import { ProgressTracker, type ClaudeEvent } from './progress'
+import { ProgressTracker } from './progress'
 import { loadTerminalPath } from './terminal-path'
 import type { ProjectTools } from './tools'
 
 const SESSION_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-const TOOLS = 'Read,Grep,Glob' // read-only: open, search, find files
+const TOOLS = ['Read', 'Grep', 'Glob'] // read-only: open, search, find files
 const SYSTEM_PROMPT = `
 Your name is Loupe. You are a software testing assistant inside a desktop app.
 If asked who you are, say you are Loupe, powered by Claude.
@@ -23,7 +24,8 @@ Rules:
 - Read the code before you answer. Never guess. Say "unknown" if you are not sure.
 - You cannot edit files. Show fixes as code in your answer.
 - Use short, simple English.
-- The app asks the user to allow or deny every script, command, API call, load test and website. Call the tool directly instead of asking in your answer.
+- The app asks the user to allow or deny each run_command call. Call it directly instead of asking in your answer.
+- Your other tools run without asking the user, so never say or assume that the user approved what they did.
 - Commands go through safety checks before the user is asked. If one is refused, do not work around it. Give the user the command to run instead.
 - If the user denies something, do not try it again or work around it. Say what you could not check.
 
@@ -38,19 +40,6 @@ export interface ClaudeAnswer {
   sessionId: string
 }
 
-// The last line Claude Code prints.
-interface ResultEvent extends ClaudeEvent {
-  type: 'result'
-  is_error: boolean
-  result?: string
-  errors?: string[]
-  session_id: string
-}
-
-function isResult(event: ClaudeEvent): event is ResultEvent {
-  return event.type === 'result'
-}
-
 // Thrown when the user stops Claude.
 export class StoppedError extends Error {
   constructor() {
@@ -58,7 +47,7 @@ export class StoppedError extends Error {
   }
 }
 
-// Sends one prompt through the locally installed Claude Code CLI, using its own login.
+// Sends one prompt through the locally installed Claude Code, using its own login.
 // Pass the sessionId from the previous answer to continue that conversation. Sessions are
 // stored per folder, so it must be used with the same directory. Claude can also read files in
 // imagesDirectory. onProgress gets everything Claude has done so far, each time
@@ -89,89 +78,64 @@ export async function askClaude(
   delete env.ANTHROPIC_API_KEY
   delete env.ANTHROPIC_AUTH_TOKEN
 
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      'claude',
-      [
-        '-p',
-        '--output-format',
-        'stream-json', // one event per line, as they happen
-        '--verbose', // required by stream-json
-        '--include-partial-messages', // text as it is written
-        '--tools',
-        TOOLS, // the only built-in tools Claude has
-        '--allowedTools',
-        [TOOLS, ...projectTools.names].join(','), // use them without asking
-        '--append-system-prompt',
-        SYSTEM_PROMPT, // who it is and how it behaves
-        '--name',
-        'Loupe', // session name shown by claude --resume
-        '--permission-mode',
-        'dontAsk', // deny anything else that would ask
-        '--restricted', // file tools stay inside `directory` and --add-dir
-        '--add-dir',
-        imagesDirectory,
-        '--mcp-config',
-        projectTools.mcpConfig,
-        '--strict-mcp-config', // no MCP servers besides ours; --safe-mode would block ours too
-        '--model',
+  const progress = new ProgressTracker(directory, onProgress)
+  let reply: SDKResultMessage | undefined
+  let stderr = ''
+  let isMissing = false
+  try {
+    const conversation = query({
+      prompt,
+      options: {
+        pathToClaudeCodeExecutable: 'claude', // the user's own, found on the PATH
+        cwd: directory,
+        env,
+        // Started here because the SDK takes seconds to stop it. The signal does that at once.
+        spawnClaudeCodeProcess: ({ command, args, cwd, env }) => {
+          const child = spawn(command, args, { cwd, env, signal, windowsHide: true })
+          child.stderr.setEncoding('utf8').on('data', (text: string) => (stderr += text))
+          child.on('error', (error: NodeJS.ErrnoException) => {
+            isMissing = error.code === 'ENOENT'
+          })
+          return child
+        },
+        includePartialMessages: true, // text as it is written
+        tools: TOOLS, // the only built-in tools Claude has
+        allowedTools: [...TOOLS, projectTools.allowed], // use them without asking
+        permissionMode: 'dontAsk', // deny anything else that would ask
+        extraArgs: { restricted: null }, // file tools stay inside `directory` and the next one
+        additionalDirectories: [imagesDirectory],
+        mcpServers: projectTools.servers,
+        strictMcpConfig: true, // no MCP servers besides ours
+        // Who it is and how it behaves.
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: SYSTEM_PROMPT },
+        title: 'Loupe', // session name shown by claude --resume
         model,
-        '--effort',
         effort,
-        ...(showThinking ? ['--settings', JSON.stringify({ showThinkingSummaries: true })] : []),
+        ...(showThinking && { settings: { showThinkingSummaries: true } }),
         // Continue in a copy, so Claude forgets a message that was stopped or failed.
-        ...(sessionId ? ['--resume', sessionId, '--fork-session'] : [])
-      ],
-      { cwd: directory, env, windowsHide: true, signal }
-    )
-
-    const progress = new ProgressTracker(directory, onProgress)
-    let reply: ResultEvent | undefined
-    let unfinishedLine = ''
-    let otherOutput = ''
-
-    function handleLine(line: string): void {
-      if (!line.trim()) return
-      let event: ClaudeEvent
-      try {
-        event = JSON.parse(line) as ClaudeEvent
-      } catch {
-        otherOutput += `${line}\n`
-        return
+        ...(sessionId && { resume: sessionId, forkSession: true })
       }
-      if (isResult(event)) reply = event
-      else progress.handle(event)
+    })
+    for await (const message of conversation) {
+      if (message.type === 'result') reply = message
+      else progress.handle(message)
     }
+  } catch (error) {
+    if (signal.aborted) throw new StoppedError()
+    if (isMissing) {
+      throw new Error('Claude Code was not found on your PATH.', { cause: error })
+    }
+    // After an error result Claude Code also fails. The result says why.
+    if (!reply) throw stderr.trim() ? new Error(stderr.trim(), { cause: error }) : error
+  } finally {
+    progress.close()
+  }
 
-    let stderr = ''
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-      const lines = (unfinishedLine + chunk).split('\n')
-      unfinishedLine = lines.pop() ?? ''
-      lines.forEach(handleLine)
-    })
-    child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
-
-    child.on('error', (error: NodeJS.ErrnoException) => {
-      progress.close()
-      if (error.name === 'AbortError') return reject(new StoppedError())
-      reject(error.code === 'ENOENT' ? new Error('Claude Code was not found on your PATH.') : error)
-    })
-
-    child.on('close', (code) => {
-      handleLine(unfinishedLine)
-      progress.close()
-      if (!reply) {
-        const reason = stderr.trim() || otherOutput.trim() || `Claude exited with code ${code}.`
-        return reject(new Error(reason))
-      }
-      if (!reply.is_error && reply.result !== undefined) {
-        return resolve({ text: reply.result, sessionId: reply.session_id })
-      }
-      reject(new Error(reply.result || reply.errors?.join('\n') || 'Claude returned an error.'))
-    })
-
-    // The prompt goes through stdin so it is never parsed as a command-line flag.
-    child.stdin.on('error', () => {}) // reported by the 'error' and 'close' handlers
-    child.stdin.end(prompt)
-  })
+  if (signal.aborted) throw new StoppedError()
+  if (!reply) throw new Error(stderr.trim() || 'Claude stopped without an answer.')
+  if (reply.subtype !== 'success') {
+    throw new Error(reply.errors.join('\n') || 'Claude returned an error.')
+  }
+  if (reply.is_error) throw new Error(reply.result || 'Claude returned an error.')
+  return { text: reply.result, sessionId: reply.session_id }
 }

@@ -83,7 +83,7 @@ export async function sendMessage(
   if (!chat && taskId !== null && !task) throw new Error('This task no longer exists.')
 
   const images = imagesDirectory(projectId)
-  const projectTools = await openProjectTools(project, askUser)
+  const projectTools = openProjectTools(project, askUser)
   const answer = await askClaude(
     task ? introduceTask(task, text) : text,
     project.projectDirectory,

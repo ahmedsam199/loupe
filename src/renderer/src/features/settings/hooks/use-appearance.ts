@@ -14,7 +14,8 @@ export const THEMES = {
   mono: 'Mono',
   ice: 'Ice',
   violet: 'Violet',
-  'loupe-chat': 'Loupe Chat'
+  'loupe-chat': 'Loupe Chat',
+  iris: 'Iris'
 }
 
 export type ColorScheme = keyof typeof COLOR_SCHEMES

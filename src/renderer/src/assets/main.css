@@ -37,6 +37,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --text-color-primary: var(--primary-text);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -113,6 +114,7 @@
 
 [data-theme] {
   color-scheme: light;
+  --primary-text: var(--primary);
   --background: oklch(0.985 var(--tint));
   --foreground: oklch(0.2 var(--tint));
   --card: oklch(1 0 0);

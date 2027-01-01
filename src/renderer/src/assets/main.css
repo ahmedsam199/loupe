@@ -37,6 +37,7 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --text-color-primary: var(--primary-text);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -113,6 +114,7 @@
 
 [data-theme] {
   color-scheme: light;
+  --primary-text: var(--primary);
   --background: oklch(0.985 var(--tint));
   --foreground: oklch(0.2 var(--tint));
   --card: oklch(1 0 0);
@@ -158,6 +160,84 @@
   --sidebar-border: oklch(1 0 0 / 8%);
   --status-fixed: oklch(0.78 0.14 160);
   --status-by-design: oklch(0.76 0.1 240);
+}
+
+/* Copied from T3 Code, which picks every surface by hand instead of tinting them. After the rules
+   above, so these win. Errors and statuses keep the app's own colours. */
+[data-theme='loupe-chat'] {
+  --primary: oklch(0.5916 0.218 0.58);
+  --primary-foreground: oklch(1 0 0);
+  --background: oklch(0.9824 0.0101 325.65);
+  --foreground: oklch(0.3257 0.1161 325.04);
+  --card: oklch(0.9718 0.0129 321.89);
+  --popover: oklch(1 0 0);
+  --secondary: oklch(0.9267 0.0379 332.6);
+  --secondary-foreground: oklch(0.3546 0.0936 307.57);
+  --muted: oklch(0.9396 0.0243 321.66);
+  --muted-foreground: oklch(0.4289 0.1639 354.33);
+  --accent: oklch(0.9396 0.0243 321.66);
+  --accent-foreground: oklch(0.3963 0.0251 285.2);
+  --border: oklch(0.9235 0.0212 328.1);
+  --input: oklch(0.8517 0.0558 336.6);
+  --sidebar: oklch(0.9289 0.0312 322.59);
+  --sidebar-foreground: oklch(0.3963 0.0251 285.2);
+  --sidebar-accent: oklch(0.9789 0.0013 106.42);
+}
+/* --primary is too dark to read as text here, so text and icons use a lighter pink. */
+.dark[data-theme='loupe-chat'] {
+  --primary: oklch(0.4607 0.1853 4.1);
+  --primary-foreground: oklch(0.9012 0.0572 343.69);
+  --primary-text: oklch(0.6674 0.1657 352.55);
+  --ring: oklch(0.5916 0.218 0.58);
+  --background: oklch(0.2281 0.0204 307.47);
+  --foreground: oklch(0.9807 0.0041 301.43);
+  --card: oklch(0.2671 0.0202 311.8);
+  --popover: oklch(0.1548 0.0132 338.9);
+  --secondary: oklch(0.2738 0.0255 309.08);
+  --secondary-foreground: oklch(0.9499 0.0213 306.84);
+  --muted: oklch(0.3609 0.0215 316.83);
+  --muted-foreground: oklch(0.8803 0.0308 342.7);
+  --accent: oklch(0.3649 0.0508 308.49);
+  --accent-foreground: oklch(0.9647 0.0091 341.8);
+  --border: oklch(0.2669 0.0153 302.43);
+  --input: oklch(0.2668 0.029 344.46);
+  --sidebar: oklch(0.1858 0.0194 322.16);
+  --sidebar-foreground: oklch(0.9674 0.0013 286.38);
+  --sidebar-accent: oklch(0.2337 0.0261 338.2);
+}
+[data-theme='iris'] {
+  --primary: oklch(0.5161 0.1852 340.78);
+  --primary-foreground: oklch(0.9903 0.0084 325.64);
+  --ring: oklch(0.5253 0.1537 294.18);
+  --background: oklch(0.9765 0.0039 303.23);
+  --foreground: oklch(0.222 0.0348 328.98);
+  --card: oklch(0.9765 0.0039 303.23);
+  --popover: oklch(0.9367 0.005 310.13);
+  --secondary: oklch(0.8971 0.0286 299.76);
+  --muted: oklch(0.9502 0.012 300.73);
+  --muted-foreground: oklch(0.53 0.0223 321.56);
+  --accent: oklch(0.9149 0.023 299.99);
+  --border: oklch(0.8696 0.0182 303.86);
+  --input: oklch(0.8348 0.0234 303.68);
+  --sidebar: oklch(0.9414 0.0147 300.47);
+  --sidebar-accent: oklch(0.8597 0.0405 299.36);
+}
+.dark[data-theme='iris'] {
+  --primary: oklch(0.7899 0.1301 337.62);
+  --primary-foreground: oklch(0.222 0.0348 328.98);
+  --ring: oklch(0.6717 0.1691 293.93);
+  --background: oklch(0.226 0.0311 293.74);
+  --foreground: oklch(0.9903 0.0084 325.64);
+  --card: oklch(0.226 0.0311 293.74);
+  --popover: oklch(0.3353 0.026 296.39);
+  --secondary: oklch(0.4 0.087 294.18);
+  --muted: oklch(0.2915 0.0528 294.21);
+  --muted-foreground: oklch(0.7062 0.0145 306.61);
+  --accent: oklch(0.3724 0.0784 294.2);
+  --border: oklch(0.4087 0.0585 295.89);
+  --input: oklch(0.4676 0.0658 296.27);
+  --sidebar: oklch(0.2667 0.0447 294.14);
+  --sidebar-accent: oklch(0.3557 0.0732 294.22);
 }
 
 @layer base {

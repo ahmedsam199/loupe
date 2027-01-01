@@ -13,7 +13,8 @@ export const THEMES = {
   highlighter: 'Highlighter',
   mono: 'Mono',
   ice: 'Ice',
-  violet: 'Violet'
+  violet: 'Violet',
+  'loupe-chat': 'Loupe Chat'
 }
 
 export type ColorScheme = keyof typeof COLOR_SCHEMES

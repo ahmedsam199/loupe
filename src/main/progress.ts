@@ -1,32 +1,11 @@
 import { basename } from 'path'
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { ProgressItem } from '../preload/index.d'
 import { pathInside } from './tools/paths'
 
 // Text arrives in many small pieces; the window doesn't need each one.
 const UPDATE_MS = 80
 const MAX_DETAIL = 200
-
-// The parts we use of the lines Claude Code prints with --output-format stream-json.
-export interface ClaudeEvent {
-  type: string
-  event?: {
-    type: string
-    content_block?: { type: string }
-    delta?: { type: string; text?: string; thinking?: string }
-  }
-  message?: { content?: string | ContentBlock[] }
-}
-
-interface ContentBlock {
-  type: string
-  // Of a tool_use.
-  id?: string
-  name?: string
-  input?: Record<string, unknown>
-  // Of a tool_result.
-  tool_use_id?: string
-  is_error?: boolean
-}
 
 function describeTool(
   name: string,
@@ -93,7 +72,7 @@ function describeTool(
   }
 }
 
-// Turns Claude Code's events into what the chat shows while the user waits: the text Claude
+// Turns Claude Code's messages into what the chat shows while the user waits: the text Claude
 // writes, what it thinks and the tools it uses, in order.
 export class ProgressTracker {
   private items: ProgressItem[] = []
@@ -105,26 +84,31 @@ export class ProgressTracker {
     private readonly onChange: (items: ProgressItem[]) => void
   ) {}
 
-  handle({ type, event, message }: ClaudeEvent): void {
-    if (type === 'stream_event') {
-      const block = event?.content_block?.type
-      if (event?.type === 'content_block_start' && (block === 'text' || block === 'thinking')) {
-        this.items.push({ kind: block, text: '' })
-      } else if (event?.type === 'content_block_delta') {
+  handle(message: SDKMessage): void {
+    if (message.type === 'stream_event') {
+      const { event } = message
+      if (event.type === 'content_block_start') {
+        const { type } = event.content_block
+        if (type === 'text' || type === 'thinking') this.items.push({ kind: type, text: '' })
+      } else if (event.type === 'content_block_delta') {
         // Thinking has no text unless its summary was asked for.
-        const added = event.delta?.text ?? event.delta?.thinking
+        const { delta } = event
+        const added =
+          delta.type === 'text_delta'
+            ? delta.text
+            : delta.type === 'thinking_delta'
+              ? delta.thinking
+              : ''
         const last = this.items.at(-1)
         if (!added || !last || last.kind === 'step') return
         last.text += added
         this.update()
       }
-      return
-    }
-
-    if (!Array.isArray(message?.content)) return
-    for (const block of message.content) {
-      if (type === 'assistant' && block.type === 'tool_use' && block.id && block.name) {
-        const { label, detail } = describeTool(block.name, block.input ?? {}, this.directory)
+    } else if (message.type === 'assistant') {
+      for (const block of message.message.content) {
+        if (block.type !== 'tool_use') continue
+        const input = block.input as Record<string, unknown>
+        const { label, detail } = describeTool(block.name, input, this.directory)
         this.items.push({
           kind: 'step',
           id: block.id,
@@ -133,7 +117,10 @@ export class ProgressTracker {
           status: 'running'
         })
         this.update()
-      } else if (type === 'user' && block.type === 'tool_result') {
+      }
+    } else if (message.type === 'user' && Array.isArray(message.message.content)) {
+      for (const block of message.message.content) {
+        if (block.type !== 'tool_result') continue
         const step = this.items.find(
           (item) => item.kind === 'step' && item.id === block.tool_use_id
         )

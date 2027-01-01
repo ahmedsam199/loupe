@@ -1,7 +1,7 @@
 import { execFileSync, spawn, type ChildProcess } from 'child_process'
 import { existsSync, readFileSync, realpathSync } from 'fs'
 import { dirname, join } from 'path'
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import * as z from 'zod'
 import { keepEnd, resolveInside } from './paths'
 

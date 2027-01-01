@@ -11,6 +11,7 @@ const ANSWER_TIMEOUT_MS = 30_000
 // For scripts that change the page, or go to another one, right after it has loaded or a click.
 const SETTLE_MS = 500
 const DRAW_TRIES = 20
+const LEAVE_TRIES = 20
 const MAX_ERRORS = 50
 
 // Real pop-ups would open on the user's screen and wait there. Logged as errors to be reported.
@@ -180,7 +181,25 @@ async function settle({ view }: Browser): Promise<void> {
   }
 }
 
-// Resolves once the page has loaded.
+// Whether a page went somewhere else before it had loaded, such as by redirecting itself.
+function isInterrupted(error: unknown): boolean {
+  return (error as { code?: string }).code === 'ERR_ABORTED'
+}
+
+// Goes to an empty page. The page being left can redirect itself right then, which wins.
+async function leavePage(projectId: number, browser: Browser): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await answerFrom(projectId, browser, browser.view.webContents.loadURL('about:blank'))
+    } catch (error) {
+      // Only Chromium's own errors have a code. It also refuses for an instant after a redirect.
+      if (!(error as { code?: string }).code || tries === LEAVE_TRIES) throw error
+      await wait(100)
+    }
+  }
+}
+
+// Resolves once the page, or the one it redirects to, has loaded.
 export async function openPage(projectId: number, url: string): Promise<void> {
   if (!isLocal(url)) {
     throw new Error('Only http(s) addresses on this computer can be opened, such as localhost.')
@@ -192,14 +211,25 @@ export async function openPage(projectId: number, url: string): Promise<void> {
 
   await answerFrom(projectId, browser, browser.devTools)
   // Without this, an address with a # would only scroll or change the page that is open.
-  await answerFrom(projectId, browser, browser.view.webContents.loadURL('about:blank'))
+  await leavePage(projectId, browser)
   browser.errors.clear()
+  const { webContents } = browser.view
+  let interruption: unknown
   const isLoaded = await within(
     LOAD_TIMEOUT_MS,
-    browser.view.webContents.loadURL(url).then(() => true)
+    webContents.loadURL(url).then(
+      () => true,
+      (error) => {
+        if (!isInterrupted(error)) throw error
+        interruption = error
+        return true
+      }
+    )
   )
   if (!isLoaded) throw new Error('The page was still loading after 30 seconds.')
   await settle(browser)
+  // It was not a redirect, but something without a page, such as a download.
+  if (interruption && webContents.getURL() === 'about:blank') throw interruption
 }
 
 export function getPageUrl(projectId: number): string {

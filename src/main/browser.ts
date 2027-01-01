@@ -1,11 +1,13 @@
 import { setTimeout as wait } from 'timers/promises'
 import { BrowserWindow, session, WebContentsView, type Debugger } from 'electron'
-import { reportChanges, showPointer } from './browser-panel'
+import { reportChanges, showPointer, watch } from './browser-panel'
 import { toPageText } from './page-text'
 import { PAGE_SIZE } from '../shared/browser'
 import { isLocal } from './tools/http'
 
 const LOAD_TIMEOUT_MS = 30_000
+// A page that is stuck, such as in an endless loop, never answers.
+const ANSWER_TIMEOUT_MS = 30_000
 // For scripts that change the page, or go to another one, right after it has loaded or a click.
 const SETTLE_MS = 500
 const DRAW_TRIES = 20
@@ -35,6 +37,43 @@ interface Browser {
 
 // The browser Claude tests each project's website in, by project id. Kept until the app quits.
 const browsers = new Map<number, Browser>()
+// The projects whose browser is shown in the panel, also once it is replaced.
+const watched = new Set<number>()
+
+// Resolves to undefined if it takes too long.
+async function within<T>(ms: number, promise: Promise<T>): Promise<T | undefined> {
+  const timer = new AbortController()
+  try {
+    return await Promise.race([
+      promise,
+      wait(ms, undefined, { signal: timer.signal }).catch(() => undefined)
+    ])
+  } finally {
+    timer.abort()
+  }
+}
+
+// Waits for the page to answer. One that doesn't would block everything after it too, so its
+// browser is closed, and the next page opens in a new one. Logins are kept.
+async function answerFrom<T>(projectId: number, browser: Browser, answer: Promise<T>): Promise<T> {
+  const result = await within(
+    ANSWER_TIMEOUT_MS,
+    answer.then((value) => ({ value }))
+  )
+  if (result) return result.value
+
+  if (browsers.get(projectId) === browser) {
+    browsers.delete(projectId)
+    const { view } = browser
+    for (const window of BrowserWindow.getAllWindows()) window.contentView.removeChildView(view)
+    // A page in an endless loop would keep running.
+    view.webContents.forcefullyCrashRenderer()
+    view.webContents.close()
+  }
+  throw new Error(
+    'The page stopped answering for 30 seconds, so the browser was restarted. Open a page to continue. If the same page does this again, it may be stuck in an endless loop: report that and go on with the rest.'
+  )
+}
 
 async function connectDevTools({ webContents }: WebContentsView): Promise<Debugger> {
   // They need a page to connect to.
@@ -99,7 +138,12 @@ function createBrowser(projectId: number): Browser {
     return { action: 'deny' }
   })
   reportChanges(projectId, view.webContents)
-  return { view, devTools: connectDevTools(view), errors }
+  const devTools = connectDevTools(view).then(async (connected) => {
+    // Claude can go on without the picture.
+    if (watched.has(projectId)) await watch(connected, true).catch(() => {})
+    return connected
+  })
+  return { view, devTools, errors }
 }
 
 function getOpenPage(projectId: number): Browser {
@@ -112,6 +156,14 @@ function getOpenPage(projectId: number): Browser {
     )
   }
   return browser
+}
+
+// Starts or stops sending the panel a live picture of the page.
+export async function watchPage(projectId: number, isWatching: boolean): Promise<void> {
+  if (isWatching) watched.add(projectId)
+  else watched.delete(projectId)
+  // Without a browser, as after a restart, the next one starts by itself.
+  if (browsers.has(projectId)) await watch(await getDevTools(projectId), isWatching)
 }
 
 export async function getDevTools(projectId: number): Promise<Debugger> {
@@ -138,14 +190,14 @@ export async function openPage(projectId: number, url: string): Promise<void> {
   // Pages are only drawn in a window, even while invisible. Adding one twice does nothing.
   BrowserWindow.getAllWindows()[0].contentView.addChildView(browser.view)
 
-  await browser.devTools
+  await answerFrom(projectId, browser, browser.devTools)
   // Without this, an address with a # would only scroll or change the page that is open.
-  await browser.view.webContents.loadURL('about:blank')
+  await answerFrom(projectId, browser, browser.view.webContents.loadURL('about:blank'))
   browser.errors.clear()
-  const isLoaded = await Promise.race([
-    browser.view.webContents.loadURL(url).then(() => true),
-    wait(LOAD_TIMEOUT_MS, false)
-  ])
+  const isLoaded = await within(
+    LOAD_TIMEOUT_MS,
+    browser.view.webContents.loadURL(url).then(() => true)
+  )
   if (!isLoaded) throw new Error('The page was still loading after 30 seconds.')
   await settle(browser)
 }
@@ -160,9 +212,22 @@ export interface PageContent {
   errors: string[]
 }
 
+// Sends the page a DevTools command.
+async function send(
+  projectId: number,
+  browser: Browser,
+  command: string,
+  params?: object
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as Electron types the answers
+): Promise<any> {
+  const devTools = await answerFrom(projectId, browser, browser.devTools)
+  return answerFrom(projectId, browser, devTools.sendCommand(command, params))
+}
+
 export async function readPage(projectId: number): Promise<PageContent> {
-  const { view, devTools, errors } = getOpenPage(projectId)
-  const { nodes } = await (await devTools).sendCommand('Accessibility.getFullAXTree')
+  const browser = getOpenPage(projectId)
+  const { view, errors } = browser
+  const { nodes } = await send(projectId, browser, 'Accessibility.getFullAXTree')
   const content = {
     title: view.webContents.getTitle(),
     text: toPageText(nodes),
@@ -174,15 +239,20 @@ export async function readPage(projectId: number): Promise<PageContent> {
 
 // Resolves to a JPEG.
 export async function takeScreenshot(projectId: number): Promise<Buffer> {
-  const { webContents } = getOpenPage(projectId).view
+  const browser = getOpenPage(projectId)
   for (let tries = 1; ; tries++) {
     try {
-      return (await webContents.capturePage()).toJPEG(80)
+      const { webContents } = browser.view
+      const image = await within(ANSWER_TIMEOUT_MS, webContents.capturePage())
+      if (image) return image.toJPEG(80)
     } catch (error) {
       // A new page may not have been drawn yet.
       if (tries === DRAW_TRIES) throw error
       await wait(100)
+      continue
     }
+    // Chromium also draws nothing when it can't, though the page itself still works.
+    throw new Error('The page was not drawn within 30 seconds. Use read_page instead.')
   }
 }
 
@@ -192,11 +262,13 @@ export async function takeScreenshot(projectId: number): Promise<Buffer> {
 // Brings an element into view and returns its middle, which the panel points at.
 async function pointAt(
   projectId: number,
-  devTools: Debugger,
+  browser: Browser,
   element: number
 ): Promise<{ x: number; y: number }> {
-  await devTools.sendCommand('DOM.scrollIntoViewIfNeeded', { backendNodeId: element })
-  const { quads } = await devTools.sendCommand('DOM.getContentQuads', { backendNodeId: element })
+  await send(projectId, browser, 'DOM.scrollIntoViewIfNeeded', { backendNodeId: element })
+  const { quads } = await send(projectId, browser, 'DOM.getContentQuads', {
+    backendNodeId: element
+  })
   // Opposite corners. Text over several lines has more than one box.
   const [left, top, , , right, bottom] = quads[0]
   const point = { x: (left + right) / 2, y: (top + bottom) / 2 }
@@ -206,11 +278,10 @@ async function pointAt(
 
 export async function clickElement(projectId: number, element: number): Promise<void> {
   const browser = getOpenPage(projectId)
-  const devTools = await browser.devTools
-  const point = await pointAt(projectId, devTools, element)
-  await devTools.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
+  const point = await pointAt(projectId, browser, element)
+  await send(projectId, browser, 'Input.dispatchMouseEvent', { type: 'mouseMoved', ...point })
   for (const type of ['mousePressed', 'mouseReleased']) {
-    await devTools.sendCommand('Input.dispatchMouseEvent', {
+    await send(projectId, browser, 'Input.dispatchMouseEvent', {
       type,
       ...point,
       button: 'left',
@@ -228,25 +299,28 @@ export async function typeText(
   pressEnter: boolean
 ): Promise<void> {
   const browser = getOpenPage(projectId)
-  const devTools = await browser.devTools
-  await pointAt(projectId, devTools, element)
-  await devTools.sendCommand('DOM.focus', { backendNodeId: element })
-  await devTools.sendCommand('Input.dispatchKeyEvent', {
+  await pointAt(projectId, browser, element)
+  await send(projectId, browser, 'DOM.focus', { backendNodeId: element })
+  await send(projectId, browser, 'Input.dispatchKeyEvent', {
     type: 'keyDown',
     commands: ['selectAll']
   })
-  await devTools.sendCommand('Input.insertText', { text: '' })
+  await send(projectId, browser, 'Input.insertText', { text: '' })
   // One key at a time, as date fields need.
   for (const key of text) {
-    await devTools.sendCommand('Input.dispatchKeyEvent', {
+    await send(projectId, browser, 'Input.dispatchKeyEvent', {
       type: 'char',
       text: key === '\n' ? '\r' : key
     })
   }
   if (pressEnter) {
     const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }
-    await devTools.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', text: '\r', ...enter })
-    await devTools.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', ...enter })
+    await send(projectId, browser, 'Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      text: '\r',
+      ...enter
+    })
+    await send(projectId, browser, 'Input.dispatchKeyEvent', { type: 'keyUp', ...enter })
   }
   await settle(browser)
 }
@@ -267,10 +341,9 @@ export async function selectOption(
   option: string
 ): Promise<void> {
   const browser = getOpenPage(projectId)
-  const devTools = await browser.devTools
-  await pointAt(projectId, devTools, element)
-  const { object } = await devTools.sendCommand('DOM.resolveNode', { backendNodeId: element })
-  const { result } = await devTools.sendCommand('Runtime.callFunctionOn', {
+  await pointAt(projectId, browser, element)
+  const { object } = await send(projectId, browser, 'DOM.resolveNode', { backendNodeId: element })
+  const { result } = await send(projectId, browser, 'Runtime.callFunctionOn', {
     objectId: object.objectId,
     functionDeclaration: SELECT_OPTION,
     arguments: [{ value: option }]

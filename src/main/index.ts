@@ -4,8 +4,8 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { answerApproval, askUser, listApprovals } from './approvals'
 import { fetchBranches, listBranches, switchBranch } from './branches'
-import { getDevTools, openPage } from './browser'
-import { getPage, sendInput, watch } from './browser-panel'
+import { getDevTools, openPage, watchPage } from './browser'
+import { getPage, sendInput } from './browser-panel'
 import { StoppedError } from './claude'
 import { listChats, listMessages, sendMessage } from './chats'
 import { migrateDatabase } from './db'
@@ -94,8 +94,8 @@ app.whenReady().then(() => {
   ipcMain.handle('browser:open', (_, projectId: number, url: string) =>
     toResult(openPage(projectId, url))
   )
-  ipcMain.handle('browser:watch', async (_, projectId: number, isWatching: boolean) =>
-    watch(await getDevTools(projectId), isWatching)
+  ipcMain.handle('browser:watch', (_, projectId: number, isWatching: boolean) =>
+    watchPage(projectId, isWatching)
   )
   ipcMain.handle('browser:input', async (_, projectId: number, input: BrowserInput) =>
     sendInput(await getDevTools(projectId), input)

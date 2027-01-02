@@ -1,7 +1,16 @@
 import { basename } from 'path'
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
+import type {
+  SDKAssistantMessage,
+  SDKMessage,
+  SDKPartialAssistantMessage,
+  SDKUserMessage
+} from '@anthropic-ai/claude-agent-sdk'
 import type { ProgressItem } from '../preload/index.d'
 import { pathInside } from './tools/paths'
+
+type StreamEvent = SDKPartialAssistantMessage['event']
+type AssistantContent = SDKAssistantMessage['message']['content']
+type UserContent = SDKUserMessage['message']['content']
 
 // Text arrives in many small pieces; the window doesn't need each one.
 const UPDATE_MS = 80
@@ -85,49 +94,13 @@ export class ProgressTracker {
   ) {}
 
   handle(message: SDKMessage): void {
-    if (message.type === 'stream_event') {
-      const { event } = message
-      if (event.type === 'content_block_start') {
-        const { type } = event.content_block
-        if (type === 'text' || type === 'thinking') this.items.push({ kind: type, text: '' })
-      } else if (event.type === 'content_block_delta') {
-        // Thinking has no text unless its summary was asked for.
-        const { delta } = event
-        const added =
-          delta.type === 'text_delta'
-            ? delta.text
-            : delta.type === 'thinking_delta'
-              ? delta.thinking
-              : ''
-        const last = this.items.at(-1)
-        if (!added || !last || last.kind === 'step') return
-        last.text += added
-        this.update()
-      }
-    } else if (message.type === 'assistant') {
-      for (const block of message.message.content) {
-        if (block.type !== 'tool_use') continue
-        const input = block.input as Record<string, unknown>
-        const { label, detail } = describeTool(block.name, input, this.directory)
-        this.items.push({
-          kind: 'step',
-          id: block.id,
-          label,
-          detail: detail.slice(0, MAX_DETAIL),
-          status: 'running'
-        })
-        this.update()
-      }
-    } else if (message.type === 'user' && Array.isArray(message.message.content)) {
-      for (const block of message.message.content) {
-        if (block.type !== 'tool_result') continue
-        const step = this.items.find(
-          (item) => item.kind === 'step' && item.id === block.tool_use_id
-        )
-        if (step?.kind !== 'step') continue
-        step.status = block.is_error ? 'failed' : 'done'
-        this.update()
-      }
+    switch (message.type) {
+      case 'stream_event':
+        return this.handleStreamEvent(message.event)
+      case 'assistant':
+        return this.addSteps(message.message.content)
+      case 'user':
+        return this.finishSteps(message.message.content)
     }
   }
 
@@ -135,6 +108,55 @@ export class ProgressTracker {
   close(): void {
     this.closed = true
     clearTimeout(this.timer)
+  }
+
+  private handleStreamEvent(event: StreamEvent): void {
+    // Starts a new text or thinking item, or adds the next piece to the current one.
+    if (event.type === 'content_block_start') {
+      const { type } = event.content_block
+      if (type === 'text' || type === 'thinking') this.items.push({ kind: type, text: '' })
+    } else if (event.type === 'content_block_delta') {
+      const { delta } = event
+      if (delta.type === 'text_delta') this.appendText(delta.text)
+      else if (delta.type === 'thinking_delta') this.appendText(delta.thinking)
+    }
+  }
+
+  private appendText(text: string): void {
+    // Adds to the item being written. Thinking has no text unless its summary was asked for.
+    const last = this.items.at(-1)
+    if (!text || !last || last.kind === 'step') return
+    last.text += text
+    this.update()
+  }
+
+  private addSteps(content: AssistantContent): void {
+    // Shows each tool Claude starts to use as a running step.
+    for (const block of content) {
+      if (block.type !== 'tool_use') continue
+      const input = block.input as Record<string, unknown>
+      const { label, detail } = describeTool(block.name, input, this.directory)
+      this.items.push({
+        kind: 'step',
+        id: block.id,
+        label,
+        detail: detail.slice(0, MAX_DETAIL),
+        status: 'running'
+      })
+      this.update()
+    }
+  }
+
+  private finishSteps(content: UserContent): void {
+    // Marks steps as done or failed. Tool results arrive as messages from the user.
+    if (!Array.isArray(content)) return
+    for (const block of content) {
+      if (block.type !== 'tool_result') continue
+      const step = this.items.find((item) => item.kind === 'step' && item.id === block.tool_use_id)
+      if (step?.kind !== 'step') continue
+      step.status = block.is_error ? 'failed' : 'done'
+      this.update()
+    }
   }
 
   private update(): void {

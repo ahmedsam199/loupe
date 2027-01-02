@@ -3,7 +3,7 @@ import { existsSync } from 'fs'
 import { query, type SDKResultMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { ProgressItem } from '../preload/index.d'
 import { isEffort, isModel, type MessageOptions } from '../shared/message-options'
-import { ProgressTracker } from './progress'
+import { LiveProgress } from './progress'
 import { loadTerminalPath } from './terminal-path'
 import type { ProjectTools } from './tools'
 
@@ -78,7 +78,7 @@ export async function askClaude(
   delete env.ANTHROPIC_API_KEY
   delete env.ANTHROPIC_AUTH_TOKEN
 
-  const progress = new ProgressTracker(directory, onProgress)
+  const liveProgress = new LiveProgress(directory, onProgress)
   let reply: SDKResultMessage | undefined
   let stderr = ''
   let isMissing = false
@@ -117,8 +117,11 @@ export async function askClaude(
       }
     })
     for await (const message of conversation) {
-      if (message.type === 'result') reply = message
-      else progress.handle(message)
+      if (message.type === 'result') {
+        reply = message // the final answer
+      } else {
+        liveProgress.track(message) // shown while the user waits
+      }
     }
   } catch (error) {
     if (signal.aborted) throw new StoppedError()
@@ -128,7 +131,7 @@ export async function askClaude(
     // After an error result Claude Code also fails. The result says why.
     if (!reply) throw stderr.trim() ? new Error(stderr.trim(), { cause: error }) : error
   } finally {
-    progress.close()
+    liveProgress.close()
   }
 
   if (signal.aborted) throw new StoppedError()

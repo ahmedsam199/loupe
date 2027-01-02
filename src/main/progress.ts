@@ -97,7 +97,7 @@ function describeTool(
 
 // Turns Claude Code's messages into what the chat shows while the user waits: the text Claude
 // writes, what it thinks and the tools it uses, in order.
-export class ProgressTracker {
+export class LiveProgress {
   private items: ProgressItem[] = []
   private timer: NodeJS.Timeout | undefined
   private closed = false
@@ -107,7 +107,7 @@ export class ProgressTracker {
     private readonly onChange: (items: ProgressItem[]) => void
   ) {}
 
-  handle(message: SDKMessage): void {
+  track(message: SDKMessage): void {
     switch (message.type) {
       case 'stream_event':
         return this.handleStreamEvent(message.event)

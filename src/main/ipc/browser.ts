@@ -7,7 +7,7 @@ import { toResult } from '../result'
 export function registerBrowserIPC(): void {
   ipcMain.handle('browser:page', (_, projectId: number) => getPage(projectId))
   ipcMain.handle('browser:open', (_, projectId: number, url: string) =>
-    toResult(openPage(projectId, url))
+    toResult(() => openPage(projectId, url))
   )
   ipcMain.handle('browser:watch', (_, projectId: number, isWatching: boolean) =>
     watchPage(projectId, isWatching)

@@ -97,7 +97,7 @@ export function AppSidebar({
           </span>
           Loupe
         </p>
-        <SidebarMenu>
+        <SidebarMenu className="gap-1">
           {links.map(({ label, title, path, Icon }) => (
             <SidebarMenuItem key={label}>
               <SidebarMenuButton
@@ -128,7 +128,7 @@ export function AppSidebar({
           </SidebarGroupAction>
           {error && <ErrorAlert message={error.message} className="mb-2" />}
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="gap-1">
               {projects.map(({ id, name, projectDirectory }) => {
                 const expanded = isExpanded(id)
                 const workingHere = working?.projectId === id ? working : null

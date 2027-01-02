@@ -17,6 +17,7 @@ import { toResult } from './result'
 import { listTasks, resolveTask } from './tasks'
 import { loadTerminalPath } from './terminal-path'
 import { stopAllScripts } from './tools/scripts'
+import { getUpdate, installUpdate, watchForUpdates } from './updates'
 
 // Can take a second, so it starts before anything needs it.
 void loadTerminalPath()
@@ -176,7 +177,13 @@ app.whenReady().then(() => {
     answerApproval(event.sender, id, allowed)
   )
 
+  ipcMain.handle('updates:get', () => getUpdate())
+  ipcMain.handle('updates:install', (event) =>
+    installUpdate(BrowserWindow.fromWebContents(event.sender)!, sending.size > 0)
+  )
+
   createWindow()
+  watchForUpdates()
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the

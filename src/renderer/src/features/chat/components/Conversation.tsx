@@ -42,6 +42,8 @@ interface ConversationProps {
   send: SendMessage
   onSaved?: (chatId: number) => void
   header?: React.ReactNode
+  // Scrolls with the messages, above the first one.
+  intro?: React.ReactNode
 }
 
 export function Conversation({
@@ -50,7 +52,8 @@ export function Conversation({
   taskId,
   send,
   onSaved,
-  header
+  header,
+  intro
 }: ConversationProps): React.JSX.Element {
   const messages = useMessages(chatId)
 
@@ -72,6 +75,9 @@ export function Conversation({
   )
   const images = draftImages.filter((image) => image.projectId === projectId)
   const error = messages.error ?? (sendingHere ? send.error : null)
+
+  // Without messages, the intro is read from its start.
+  const isIntroOnly = intro !== undefined && chatId === null && !isWaiting && !error
 
   const [options, changeOptions] = useMessageOptions()
 
@@ -169,29 +175,41 @@ export function Conversation({
     >
       {header}
       {/* column-reverse keeps the view scrolled to the newest message */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
+      <div
+        className={cn(
+          'flex min-h-0 flex-1 overflow-y-auto',
+          isIntroOnly ? 'flex-col' : 'flex-col-reverse'
+        )}
+      >
         {isNew && !error && <Welcome onPick={handleStarter} />}
-        <div aria-live="polite" className="flex flex-col gap-3">
-          {messages.data?.map((message) =>
-            message.from === 'claude' ? (
-              <div key={message.id} className="max-w-[85%] self-start py-1 text-sm wrap-anywhere">
-                <Markdown projectId={projectId} text={message.text} />
-              </div>
+        <div className={cn(intro && 'mb-auto')}>
+          {intro && (
+            <div className={cn('wrap-anywhere', !isIntroOnly && 'mb-6 border-b pb-6')}>
+              <div className="max-w-3xl">{intro}</div>
+            </div>
+          )}
+          <div aria-live="polite" className="flex flex-col gap-3">
+            {messages.data?.map((message) =>
+              message.from === 'claude' ? (
+                <div key={message.id} className="max-w-[85%] self-start py-1 text-sm wrap-anywhere">
+                  <Markdown projectId={projectId} text={message.text} />
+                </div>
+              ) : (
+                <UserMessage key={message.id} projectId={projectId} message={message.text} />
+              )
+            )}
+            {isWaiting && (
+              <>
+                <UserMessage projectId={projectId} message={send.variables.text} />
+                <LiveProgress projectId={projectId} startedAt={send.submittedAt} />
+              </>
+            )}
+            {error instanceof StoppedError ? (
+              <p className="text-sm text-muted-foreground">{error.message}</p>
             ) : (
-              <UserMessage key={message.id} projectId={projectId} message={message.text} />
-            )
-          )}
-          {isWaiting && (
-            <>
-              <UserMessage projectId={projectId} message={send.variables.text} />
-              <LiveProgress projectId={projectId} startedAt={send.submittedAt} />
-            </>
-          )}
-          {error instanceof StoppedError ? (
-            <p className="text-sm text-muted-foreground">{error.message}</p>
-          ) : (
-            error && <ErrorAlert message={error.message} />
-          )}
+              error && <ErrorAlert message={error.message} />
+            )}
+          </div>
         </div>
       </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">

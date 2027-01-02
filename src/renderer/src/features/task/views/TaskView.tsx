@@ -2,6 +2,7 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { Conversation } from '@renderer/features/chat/components/Conversation'
 import { useLayout } from '@renderer/layouts/use-layout'
 import { paths } from '@renderer/lib/paths'
+import { TaskDetails } from '../components/TaskDetails'
 import { TaskHeader } from '../components/TaskHeader'
 import { useTasks } from '../hooks/use-tasks'
 
@@ -25,12 +26,12 @@ export function TaskView(): React.JSX.Element | null {
       send={send}
       header={
         <TaskHeader
-          projectId={project.id}
           projectName={project.name}
           task={task}
           onBack={() => void navigate(paths.tasks(project.id))}
         />
       }
+      intro={<TaskDetails task={task} />}
     />
   )
 }

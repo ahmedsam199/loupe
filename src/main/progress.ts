@@ -16,69 +16,83 @@ type UserContent = SDKUserMessage['message']['content']
 const UPDATE_MS = 80
 const MAX_DETAIL = 200
 
+// Reads what Claude passed to a tool.
+interface ToolInput {
+  // Empty unless it is a string or number.
+  get: (key: string) => string
+  // Short for files in the project. Others are images the user added.
+  path: (key: string) => string
+  // Empty unless it is an array.
+  list: (key: string) => unknown[]
+}
+
+interface ToolDescription {
+  label: string
+  detail?: (input: ToolInput) => string
+}
+
+// How each tool is shown, by its name without the MCP server.
+const TOOLS: Record<string, ToolDescription> = {
+  Read: { label: 'Read', detail: ({ path }) => path('file_path') },
+  Grep: { label: 'Search for', detail: ({ get }) => get('pattern') },
+  Glob: { label: 'Find files', detail: ({ get }) => get('pattern') },
+  list_tasks: { label: 'Check the task list' },
+  create_task: { label: 'Create task', detail: ({ get }) => get('title') },
+  resolve_task: {
+    label: 'Resolve task',
+    detail: ({ get }) => `#${get('id')} as ${get('status')}`
+  },
+  git: {
+    label: 'Git',
+    detail: ({ get }) => [get('command'), get('ref'), get('path')].filter(Boolean).join(' ')
+  },
+  run_script: { label: 'Run script', detail: ({ get }) => get('name') },
+  run_command: {
+    label: 'Run command',
+    detail: ({ get, list }) => [get('program'), ...list('args')].join(' ')
+  },
+  read_script: { label: 'Read output of script', detail: ({ get }) => get('id') },
+  stop_script: { label: 'Stop script', detail: ({ get }) => get('id') },
+  http_request: { label: 'Request', detail: describeRequest },
+  load_test: { label: 'Load test', detail: describeRequest },
+  open_page: { label: 'Open page', detail: ({ get }) => get('url') },
+  read_page: { label: 'Read the page' },
+  take_screenshot: { label: 'Take a screenshot' },
+  click: { label: 'Click', detail: ({ get }) => get('element') },
+  type_text: { label: 'Type', detail: ({ get }) => `"${get('text')}" in ${get('element')}` },
+  select_option: {
+    label: 'Choose',
+    detail: ({ get }) => `"${get('option')}" in ${get('element')}`
+  }
+}
+
+function describeRequest({ get }: ToolInput): string {
+  return `${get('method') || 'GET'} ${get('url')}`
+}
+
 function describeTool(
   name: string,
   input: Record<string, unknown>,
   directory: string
 ): { label: string; detail: string } {
+  const tool = name.replace(/^mcp__.+?__/, '')
+  if (!Object.hasOwn(TOOLS, tool)) return { label: tool, detail: '' }
+
   const get = (key: string): string => {
     const value = input[key]
     return typeof value === 'string' || typeof value === 'number' ? String(value) : ''
   }
-  // Short for files in the project. Others are images the user added.
   const path = (key: string): string => {
     const value = get(key)
     return value && (pathInside(directory, value) ?? basename(value))
   }
-  const tool = name.replace(/^mcp__.+?__/, '')
-
-  switch (tool) {
-    case 'Read':
-      return { label: 'Read', detail: path('file_path') }
-    case 'Grep':
-      return { label: 'Search for', detail: get('pattern') }
-    case 'Glob':
-      return { label: 'Find files', detail: get('pattern') }
-    case 'list_tasks':
-      return { label: 'Check the task list', detail: '' }
-    case 'create_task':
-      return { label: 'Create task', detail: get('title') }
-    case 'resolve_task':
-      return { label: 'Resolve task', detail: `#${get('id')} as ${get('status')}` }
-    case 'git':
-      return {
-        label: 'Git',
-        detail: [get('command'), get('ref'), get('path')].filter(Boolean).join(' ')
-      }
-    case 'run_script':
-      return { label: 'Run script', detail: get('name') }
-    case 'run_command': {
-      const args = Array.isArray(input.args) ? input.args : []
-      return { label: 'Run command', detail: [get('program'), ...args].join(' ') }
-    }
-    case 'read_script':
-      return { label: 'Read output of script', detail: get('id') }
-    case 'stop_script':
-      return { label: 'Stop script', detail: get('id') }
-    case 'http_request':
-      return { label: 'Request', detail: `${get('method') || 'GET'} ${get('url')}` }
-    case 'load_test':
-      return { label: 'Load test', detail: `${get('method') || 'GET'} ${get('url')}` }
-    case 'open_page':
-      return { label: 'Open page', detail: get('url') }
-    case 'read_page':
-      return { label: 'Read the page', detail: '' }
-    case 'take_screenshot':
-      return { label: 'Take a screenshot', detail: '' }
-    case 'click':
-      return { label: 'Click', detail: get('element') }
-    case 'type_text':
-      return { label: 'Type', detail: `"${get('text')}" in ${get('element')}` }
-    case 'select_option':
-      return { label: 'Choose', detail: `"${get('option')}" in ${get('element')}` }
-    default:
-      return { label: tool, detail: '' }
+  const list = (key: string): unknown[] => {
+    const value = input[key]
+    return Array.isArray(value) ? value : []
   }
+
+  const { label, detail } = TOOLS[tool]
+  return { label, detail: detail?.({ get, path, list }) ?? '' }
 }
 
 // Turns Claude Code's messages into what the chat shows while the user waits: the text Claude

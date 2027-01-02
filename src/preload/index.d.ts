@@ -127,6 +127,13 @@ export type NewImage = { path: string } | { path?: undefined; name: string; data
 
 export type AddImageResult = { ok: true; path: string } | { ok: false; error: string }
 
+// A newer version of this app.
+export interface AppUpdate {
+  version: string
+  // Whether restarting installs it. Otherwise the user has to download it.
+  canInstall: boolean
+}
+
 export interface Api {
   listProjects: () => Promise<Project[]>
   // Asks the user for a folder. Resolves to null if they cancel.
@@ -179,6 +186,12 @@ export interface Api {
   answerApproval: (id: number, allowed: boolean) => Promise<void>
   // Returns a function that stops listening.
   onApprovalsChanged: (listener: () => void) => () => void
+  // Null while no update is ready.
+  getUpdate: () => Promise<AppUpdate | null>
+  // Restarts the app to install the update, or opens its download page.
+  installUpdate: () => Promise<void>
+  // Returns a function that stops listening.
+  onUpdateReady: (listener: (update: AppUpdate) => void) => () => void
 }
 
 declare global {

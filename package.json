@@ -16,10 +16,11 @@
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",
     "postinstall": "install-electron",
-    "build:unpack": "npm run build && electron-builder --dir",
-    "build:win": "npm run build && electron-builder --win",
-    "build:mac": "electron-vite build && electron-builder --mac",
-    "build:linux": "electron-vite build && electron-builder --linux"
+    "package": "node --env-file=.env node_modules/electron-builder/cli.js",
+    "build:unpack": "npm run build && npm run package -- --dir",
+    "build:win": "npm run build && npm run package -- --win",
+    "build:mac": "electron-vite build && npm run package -- --mac",
+    "build:linux": "electron-vite build && npm run package -- --linux"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.3.358",

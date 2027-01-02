@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { electronAPI } from '@electron-toolkit/preload'
-import type { Api, BrowserChange, NewImage, ProgressItem } from './index.d'
+import type { Api, AppUpdate, BrowserChange, NewImage, ProgressItem } from './index.d'
 
 // Custom APIs for renderer
 const api: Api = {
@@ -47,6 +47,13 @@ const api: Api = {
     const handler = (): void => listener()
     ipcRenderer.on('approvals:changed', handler)
     return () => ipcRenderer.off('approvals:changed', handler)
+  },
+  getUpdate: () => ipcRenderer.invoke('updates:get'),
+  installUpdate: () => ipcRenderer.invoke('updates:install'),
+  onUpdateReady: (listener) => {
+    const handler = (_: IpcRendererEvent, update: AppUpdate): void => listener(update)
+    ipcRenderer.on('updates:ready', handler)
+    return () => ipcRenderer.off('updates:ready', handler)
   }
 }
 

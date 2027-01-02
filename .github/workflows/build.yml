@@ -26,17 +26,25 @@ jobs:
           - name: Windows
             os: windows-latest
             script: build:win
-            files: dist/*.exe
+            # The app reads the latest*.yml files to find updates, and downloads only
+            # what changed with the blockmap.
+            files: |
+              dist/*.exe
+              dist/*.exe.blockmap
+              dist/latest.yml
           - name: macOS
             os: macos-latest
             script: build:mac
-            files: dist/*.dmg
+            files: |
+              dist/*.dmg
+              dist/latest-mac.yml
           - name: Linux
             os: ubuntu-latest
             script: build:linux
             files: |
               dist/*.AppImage
               dist/*.deb
+              dist/latest-linux.yml
     steps:
       - uses: actions/checkout@v7
       - name: Check that the tag matches the version in package.json

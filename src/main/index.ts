@@ -17,7 +17,7 @@ import { toResult } from './result'
 import { listTasks, resolveTask } from './tasks'
 import { loadTerminalPath } from './terminal-path'
 import { stopAllScripts } from './tools/scripts'
-import { getUpdate, installUpdate, watchForUpdates } from './updates'
+import { checkForUpdates, getAppInfo, getUpdate, installUpdate, watchForUpdates } from './updates'
 
 // Can take a second, so it starts before anything needs it.
 void loadTerminalPath()
@@ -177,7 +177,9 @@ app.whenReady().then(() => {
     answerApproval(event.sender, id, allowed)
   )
 
+  ipcMain.handle('app:info', () => getAppInfo())
   ipcMain.handle('updates:get', () => getUpdate())
+  ipcMain.handle('updates:check', () => toResult(checkForUpdates()))
   ipcMain.handle('updates:install', (event) =>
     installUpdate(BrowserWindow.fromWebContents(event.sender)!, sending.size > 0)
   )

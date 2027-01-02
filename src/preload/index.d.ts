@@ -127,11 +127,17 @@ export type NewImage = { path: string } | { path?: undefined; name: string; data
 
 export type AddImageResult = { ok: true; path: string } | { ok: false; error: string }
 
+export interface AppInfo {
+  version: string
+  // Its page on GitHub.
+  repositoryUrl: string
+}
+
 // A newer version of this app.
 export interface AppUpdate {
   version: string
-  // Whether restarting installs it. Otherwise the user has to download it.
-  canInstall: boolean
+  // Restarting installs a downloaded one. An available one has to be downloaded by the user.
+  status: 'downloading' | 'downloaded' | 'available'
 }
 
 export interface Api {
@@ -186,12 +192,15 @@ export interface Api {
   answerApproval: (id: number, allowed: boolean) => Promise<void>
   // Returns a function that stops listening.
   onApprovalsChanged: (listener: () => void) => () => void
-  // Null while no update is ready.
+  getAppInfo: () => Promise<AppInfo>
+  // Null while no update is known.
   getUpdate: () => Promise<AppUpdate | null>
+  // Resolves once any new version is downloaded too.
+  checkForUpdates: () => Promise<Result>
   // Restarts the app to install the update, or opens its download page.
   installUpdate: () => Promise<void>
   // Returns a function that stops listening.
-  onUpdateReady: (listener: (update: AppUpdate) => void) => () => void
+  onUpdateChanged: (listener: (update: AppUpdate | null) => void) => () => void
 }
 
 declare global {

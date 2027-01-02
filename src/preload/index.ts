@@ -48,12 +48,14 @@ const api: Api = {
     ipcRenderer.on('approvals:changed', handler)
     return () => ipcRenderer.off('approvals:changed', handler)
   },
+  getAppInfo: () => ipcRenderer.invoke('app:info'),
   getUpdate: () => ipcRenderer.invoke('updates:get'),
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   installUpdate: () => ipcRenderer.invoke('updates:install'),
-  onUpdateReady: (listener) => {
-    const handler = (_: IpcRendererEvent, update: AppUpdate): void => listener(update)
-    ipcRenderer.on('updates:ready', handler)
-    return () => ipcRenderer.off('updates:ready', handler)
+  onUpdateChanged: (listener) => {
+    const handler = (_: IpcRendererEvent, update: AppUpdate | null): void => listener(update)
+    ipcRenderer.on('updates:changed', handler)
+    return () => ipcRenderer.off('updates:changed', handler)
   }
 }
 

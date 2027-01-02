@@ -34,7 +34,6 @@ import { Spinner } from '@renderer/components/ui/spinner'
 import { ProjectMenu } from '@renderer/features/project/components/ProjectMenu'
 import { SettingsButton } from '@renderer/features/settings/components/SettingsButton'
 import { OpenTaskCount } from '@renderer/features/task/components/OpenTaskCount'
-import { UpdateButton } from '@renderer/features/update/components/UpdateButton'
 import { paths } from '@renderer/lib/paths'
 import type { Project } from '../../../preload/index.d'
 import { Resizer } from './Resizer'
@@ -183,7 +182,6 @@ export function AppSidebar({
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border">
-        <UpdateButton />
         <SettingsButton />
       </SidebarFooter>
       <Resizer label="Resize sidebar" edge="right" width={width} />
